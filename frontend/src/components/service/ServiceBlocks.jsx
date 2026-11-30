@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { DASH } from '../ui'
 
 // A highlighted panel (optionally with small fact chips)
@@ -52,6 +53,38 @@ export function CardsBlock({ title, text, items }) {
               {item.soon && <span className="mt-1 shrink-0 text-[11px] font-semibold uppercase tracking-[0.15em] text-soft">Coming soon</span>}
             </div>
             <p className="mt-2 text-soft">{item.text}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Side-by-side panels for different audiences: items = [{ label, title, text, points, cta, to }]
+export function AudienceBlock({ title, text, items }) {
+  return (
+    <div>
+      <div data-reveal className="mb-10 max-w-2xl">
+        <h3 className="text-2xl font-semibold md:text-3xl">{title}</h3>
+        {text && <p className="mt-3 text-soft">{text}</p>}
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {items.map((a) => (
+          <article key={a.title} data-reveal className={`flex flex-col border ${DASH} p-8 md:p-10`}>
+            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{a.label}</p>
+            <h4 className="font-display text-2xl font-semibold text-accent">{a.title}</h4>
+            <p className="mt-3 text-soft">{a.text}</p>
+            <ul className="mt-6 grid gap-3">
+              {a.points.map((p) => (
+                <li key={p} className="flex items-center gap-3">
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-bright" />
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto pt-8">
+              <Link to={a.to} className="btn btn-primary">{a.cta}</Link>
+            </div>
           </article>
         ))}
       </div>

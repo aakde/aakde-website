@@ -1,5 +1,5 @@
 import ServiceLayout from '../../components/service/ServiceLayout'
-import { CardsBlock, Feature } from '../../components/service/ServiceBlocks'
+import { AudienceBlock, CardsBlock, Feature } from '../../components/service/ServiceBlocks'
 
 export default function Kaushalya() {
   return (
@@ -11,6 +11,27 @@ export default function Kaushalya() {
       aboutHeading="About KAUSHALYA"
       about="KAUSHALYA (कौशल्य), meaning skill, is AAKDE’s professional development platform focused on building industry-relevant capabilities in quantitative analytics, risk analytics, data science, and programming."
     >
+      <AudienceBlock
+        title="Who we train"
+        items={[
+          {
+            label: 'For students',
+            title: 'On-the-Job Training (OJT)',
+            text: 'Hands-on training that helps students apply analytics skills to practical work.',
+            points: ['Practical, hands-on learning', 'Built for students starting out in analytics', 'Enquire for the current batch details'],
+            cta: 'Enquire about OJT',
+            to: '/contact',
+          },
+          {
+            label: 'For organizations',
+            title: 'Corporate Training',
+            text: 'Training programs for teams and organizations to build practical analytics skills.',
+            points: ['Data Analytics', 'Python Programming'],
+            cta: 'Enquire about corporate training',
+            to: '/contact',
+          },
+        ]}
+      />
       <Feature
         label="Flagship program"
         title="Advanced Credit Risk & Analytics Program"

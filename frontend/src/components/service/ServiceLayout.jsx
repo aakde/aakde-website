@@ -37,7 +37,7 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
         <div className="wrap relative py-20 md:py-28">
           <p className="mb-5 animate-[rise_.8s_both] font-display text-sm font-semibold uppercase tracking-[0.2em] text-accent">by AAKDE</p>
           <h1 className="animate-[rise_.8s_.1s_both] text-5xl font-bold tracking-tight md:text-7xl">
-            {name} <span className="font-dev text-highlight">({word})</span>
+            {name} <span className="ml-2 inline-block font-dev leading-[1.35] text-highlight">{word}</span>
           </h1>
           <p className="mt-5 max-w-2xl animate-[rise_.8s_.2s_both] font-display text-xl font-medium md:text-2xl">{subtitle}</p>
           <p className="mt-4 max-w-xl animate-[rise_.8s_.3s_both] text-lg text-soft">{tagline}</p>

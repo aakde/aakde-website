@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import { DASH } from '../ui'
 
-// A highlighted panel (optionally with small fact chips)
-export function Feature({ label, title, text, facts }) {
+// A highlighted panel (optionally with small fact chips and a button)
+export function Feature({ label, title, text, facts, cta, to }) {
   return (
     <div data-reveal className={`border ${DASH} p-8 md:p-10`}>
       <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{label}</p>
@@ -15,6 +15,7 @@ export function Feature({ label, title, text, facts }) {
           ))}
         </ul>
       )}
+      {to && <Link to={to} className="btn btn-primary mt-8">{cta ?? 'Enquire'}</Link>}
     </div>
   )
 }
@@ -36,7 +37,7 @@ export function ListBlock({ title, items }) {
   )
 }
 
-// A grid of small cards: items = [{ title, text }]
+// A grid of small cards: items = [{ title, text, soon?, to?, cta? }]. A card with `to` gets an enquiry link.
 export function CardsBlock({ title, text, items }) {
   return (
     <div>
@@ -46,13 +47,17 @@ export function CardsBlock({ title, text, items }) {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <article key={item.title} data-reveal className={`border ${DASH} p-7 transition-colors hover:bg-main/3`}>
-            {/* Removed the top badge row. Moved "Coming soon" to the title line. */}
+          <article key={item.title} data-reveal className={`flex flex-col border ${DASH} p-7 transition-colors hover:bg-main/3`}>
             <div className="flex items-start justify-between gap-3">
               <h4 className="font-display text-lg font-semibold text-accent">{item.title}</h4>
               {item.soon && <span className="mt-1 shrink-0 text-[11px] font-semibold uppercase tracking-[0.15em] text-soft">Coming soon</span>}
             </div>
             <p className="mt-2 text-soft">{item.text}</p>
+            {item.to && (
+              <Link to={item.to} className="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-semibold text-accent hover:underline">
+                {item.cta ?? 'Enquire'} <span aria-hidden="true">→</span>
+              </Link>
+            )}
           </article>
         ))}
       </div>

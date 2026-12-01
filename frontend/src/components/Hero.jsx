@@ -9,33 +9,31 @@ export default function Hero() {
       <div
         aria-hidden="true"
         data-speed="0.3"
-        className="pointer-events-none absolute inset-x-0 inset-y-[-20%] select-none overflow-hidden break-all font-mono text-[13px] leading-[1.35] tracking-[0.35em] text-white/[0.07] will-change-transform mask-[radial-gradient(75%_85%_at_72%_40%,black,transparent)]"
+        className="pointer-events-none absolute inset-x-0 inset-y-[-20%] select-none overflow-hidden break-all font-mono text-[13px] leading-[1.35] tracking-[0.35em] text-white/[0.10] will-change-transform mask-[radial-gradient(75%_85%_at_72%_40%,black,transparent)]"
       >
         {DIGITS}
       </div>
 
       {/* Main wrapper: Centered as a single block, no longer stretched */}
       <div className={`wrap relative flex flex-col justify-center ${STAGE_H}`}>
-        
         <div>
-          {/* Brand Name */}
-          <p className="mb-4 animate-[rise_.8s_both] font-display text-4xl font-bold leading-[1.1] tracking-tight text-main md:text-6xl">
-            AAKDE <span className="ml-2 text-accent font-dev">आकडे</span>
+          <p className="mb-3 animate-[rise_.8s_both] flex items-center gap-3 font-display text-xs font-semibold uppercase tracking-[0.22em] text-main md:text-sm">
+            <span aria-hidden="true" className="h-px w-8 bg-main" />
+            An intelligence company
           </p>
-          
-          {/* Heading */}
-          <h1 className="max-w-3xl animate-[rise_.8s_.1s_both] text-2xl font-semibold leading-[1.2] tracking-tight text-soft md:text-3xl">
-            Intelligence for better decisions
+
+          <p className="mb-5 animate-[rise_.8s_.08s_both] font-display text-5xl font-bold leading-[1.05] tracking-tight text-accent sm:text-6xl lg:text-7xl">
+            AAKDE <span className="ml-2 font-dev">आकडे</span>
+          </p>
+
+          <h1 className="animate-[rise_.8s_.16s_both] text-xl font-semibold leading-[1.2] tracking-tight text-soft md:text-2xl">
+            Intelligence For Better Decisions
           </h1>
         </div>
 
-        {/* The bottom text: uses a tight margin (mt-10) instead of being pushed by flex-1 */}
-        <div className="mt-10 animate-[rise_.8s_.45s_both]">
-          <p className="max-w-lg text-lg text-soft">
-            Bringing knowledge, technology and expertise together to empower better decisions.
-          </p>
-        </div>
-
+        <p className="mt-5 max-w-lg animate-[rise_.8s_.3s_both] text-main md:text-lg">
+          Bringing knowledge, technology and expertise together to empower better decisions.
+        </p>
       </div>
     </section>
   )

@@ -1,9 +1,8 @@
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
 import useForm from '../hooks/useForm'
-
-const empty = { name: '', email: '', mobile: '', subject: '', message: '' }
+import { api } from '../lib/api'
 
 function validate(f) {
   const e = {}
@@ -14,14 +13,35 @@ function validate(f) {
   return e
 }
 
+// What the enquiry is about, taken from the link the visitor clicked: /contact?topic=ojt
+const SUBJECTS = {
+  ojt: 'On-the-Job Training enquiry',
+  corporate: 'Corporate training enquiry',
+  consulting: 'Consulting project enquiry',
+  support: 'Project support enquiry',
+}
+
 export default function ContactPage() {
-  const { submit, props, sent } = useForm(empty, validate, (f) => console.log('Form data (connect an API here):', f))
+  const [params] = useSearchParams()
+  const topic = params.get('topic') ?? 'general'
+  const program = params.get('program') ?? ''
+  const subject = program ? `Enquiry about ${program}` : SUBJECTS[topic] ?? ''
+  const empty = { name: '', email: '', mobile: '', subject, message: '' }
+
+  const { submit, props, sent, loading, formError } = useForm(empty, validate, (f) =>
+    api('/enquiries', { method: 'POST', body: { ...f, topic, program } })
+  )
 
   return (
     <AuthLayout
       title="Contact us"
-      subtitle="Share a few details and we will get back to you."
-      footer={<Link to="/" className="font-semibold text-accent hover:underline">Back to home</Link>}
+      subtitle="Tell us what you are working on and we will get back to you."
+      footer={
+        <>
+          Prefer email?{' '}
+          <a href="mailto:contact@aakde.com" className="text-accent underline">contact@aakde.com</a>
+        </>
+      }
     >
       <form onSubmit={submit} noValidate className="grid gap-5">
         <Field label="Name" autoComplete="name" {...props('name')} />
@@ -29,7 +49,10 @@ export default function ContactPage() {
         <Field label="Mobile (optional)" type="tel" autoComplete="tel" {...props('mobile')} />
         <Field label="Subject" {...props('subject')} />
         <Field label="Message" type="textarea" {...props('message')} />
-        <button type="submit" className="btn btn-primary">Send message</button>
+        {formError && <p role="alert" className="font-medium text-danger">{formError}</p>}
+        <button type="submit" className="btn btn-primary" disabled={loading}>
+          {loading ? 'Sending…' : 'Send message'}
+        </button>
         {sent && <p role="status" className="font-medium text-success">Message sent. Thank you for reaching out.</p>}
       </form>
     </AuthLayout>

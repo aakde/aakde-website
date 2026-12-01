@@ -1,0 +1,201 @@
+[
+  {
+    "id": "createNativeEnumType.EnquiryTopic",
+    "label": "Create enum type \"EnquiryTopic\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "EnquiryTopic"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"EnquiryTopic\"",
+        "sql": "CREATE TYPE \"public\".\"EnquiryTopic\" AS ENUM ('GENERAL', 'OJT', 'CORPORATE', 'PROGRAM', 'CONSULTING', 'SUPPORT')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "column.public.ContactMessage.program",
+    "label": "Add column \"program\" to \"ContactMessage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "program",
+        "table": "ContactMessage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"program\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ContactMessage",
+          "program"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"program\" on \"ContactMessage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"program\"",
+        "sql": "ALTER TABLE \"public\".\"ContactMessage\" ADD COLUMN \"program\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"program\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ContactMessage",
+          "program"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"program\" on \"ContactMessage\""
+        }
+      },
+      {
+        "description": "verify column \"program\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ContactMessage",
+          "program",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ContactMessage.topic",
+    "label": "Add column \"topic\" to \"ContactMessage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "topic",
+        "table": "ContactMessage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"topic\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ContactMessage",
+          "topic"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"topic\" on \"ContactMessage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"topic\"",
+        "sql": "ALTER TABLE \"public\".\"ContactMessage\" ADD COLUMN \"topic\" \"EnquiryTopic\" DEFAULT 'GENERAL'::\"EnquiryTopic\" NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"topic\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ContactMessage",
+          "topic"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"topic\" on \"ContactMessage\""
+        }
+      },
+      {
+        "description": "verify column \"topic\" has type \"EnquiryTopic\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" WHERE (\"a\".\"attrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"a\".\"atttypid\" = to_regtype($3) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage\"",
+          "topic",
+          "\"EnquiryTopic\""
+        ]
+      },
+      {
+        "description": "verify column \"topic\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "ContactMessage",
+          "topic",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ContactMessage.ContactMessage_status_createdAt_idx",
+    "label": "Create index \"ContactMessage_status_createdAt_idx\" on \"ContactMessage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ContactMessage_status_createdAt_idx",
+        "table": "ContactMessage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ContactMessage_status_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage_status_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ContactMessage_status_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ContactMessage_status_createdAt_idx\"",
+        "sql": "CREATE INDEX \"ContactMessage_status_createdAt_idx\" ON \"public\".\"ContactMessage\" (\"status\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ContactMessage_status_createdAt_idx\" exists on \"ContactMessage\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ContactMessage_status_createdAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"ContactMessage\"",
+          "btree",
+          "[\"status\",\"createdAt\"]"
+        ]
+      }
+    ]
+  }
+]

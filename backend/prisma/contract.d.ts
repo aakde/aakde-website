@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e39db9dc1d7fc04f01d8b223d01d2795d9a9f24b9b0442aa76c54645c44c8b42'>;
+  StorageHashBase<'4269d0ebb2518352965a28ce995c460d9dc55791eb89531306cfaf3455f9a140'>;
 export type ExecutionHash =
   ExecutionHashBase<'ce5c3591299a2db5153f0a9e998b3ed003215e0897cced23dc2261c51e0528e0'>;
 export type ProfileHash =
@@ -252,6 +252,10 @@ type FieldTypeOverrides = {
           readonly output: 'NEW' | 'READ' | 'REPLIED';
           readonly input: 'NEW' | 'READ' | 'REPLIED';
         };
+        readonly topic: {
+          readonly output: 'GENERAL' | 'OJT' | 'CORPORATE' | 'PROGRAM' | 'CONSULTING' | 'SUPPORT';
+          readonly input: 'GENERAL' | 'OJT' | 'CORPORATE' | 'PROGRAM' | 'CONSULTING' | 'SUPPORT';
+        };
       };
       readonly Exam: {
         readonly status: {
@@ -334,6 +338,10 @@ type ColumnTypeOverrides = {
       readonly status: {
         readonly output: 'NEW' | 'READ' | 'REPLIED';
         readonly input: 'NEW' | 'READ' | 'REPLIED';
+      };
+      readonly topic: {
+        readonly output: 'GENERAL' | 'OJT' | 'CORPORATE' | 'PROGRAM' | 'CONSULTING' | 'SUPPORT';
+        readonly input: 'GENERAL' | 'OJT' | 'CORPORATE' | 'PROGRAM' | 'CONSULTING' | 'SUPPORT';
       };
     };
     readonly Exam: {
@@ -452,8 +460,10 @@ export namespace Models {
     message: FieldOutputTypes['public']['ContactMessage']['message'];
     name: FieldOutputTypes['public']['ContactMessage']['name'];
     phone: FieldOutputTypes['public']['ContactMessage']['phone'];
+    program: FieldOutputTypes['public']['ContactMessage']['program'];
     status: FieldOutputTypes['public']['ContactMessage']['status'];
     subject: FieldOutputTypes['public']['ContactMessage']['subject'];
+    topic: FieldOutputTypes['public']['ContactMessage']['topic'];
     readonly [RelationKeys]?: never;
   };
   export type public_Exam = {
@@ -977,6 +987,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly program: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly status: {
                   readonly dataType: 'pg/enum';
                   readonly codecId: 'pg/enum@1';
@@ -994,10 +1010,27 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly topic: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/enum@1', 'GENERAL'>;
+                  };
+                  readonly typeParams: { readonly typeName: 'EnquiryTopic' };
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
-              indexes: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'ContactMessage_status_createdAt_idx';
+                  readonly columns: readonly ['status', 'createdAt'];
+                  readonly unique: false;
+                },
+              ];
               foreignKeys: readonly [];
             };
             readonly Exam: {
@@ -1972,6 +2005,17 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['EASY', 'MEDIUM', 'HARD'];
             };
+            readonly EnquiryTopic: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'GENERAL',
+                'OJT',
+                'CORPORATE',
+                'PROGRAM',
+                'CONSULTING',
+                'SUPPORT',
+              ];
+            };
             readonly MessageStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly ['NEW', 'READ', 'REPLIED'];
@@ -2355,6 +2399,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly program: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly status: {
                 readonly nullable: false;
                 readonly type: {
@@ -2366,6 +2414,14 @@ type ContractBase = Omit<
               readonly subject: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly topic: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'EnquiryTopic' };
+                };
               };
             };
             readonly relations: Record<string, never>;
@@ -2379,8 +2435,10 @@ type ContractBase = Omit<
                 readonly message: { readonly column: 'message' };
                 readonly name: { readonly column: 'name' };
                 readonly phone: { readonly column: 'phone' };
+                readonly program: { readonly column: 'program' };
                 readonly status: { readonly column: 'status' };
                 readonly subject: { readonly column: 'subject' };
+                readonly topic: { readonly column: 'topic' };
               };
             };
           };

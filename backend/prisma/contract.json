@@ -544,6 +544,13 @@
                   "kind": "scalar"
                 }
               },
+              "program": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -559,6 +566,16 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                }
+              },
+              "topic": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "EnquiryTopic"
+                  }
                 }
               }
             },
@@ -583,11 +600,17 @@
                 "phone": {
                   "column": "phone"
                 },
+                "program": {
+                  "column": "program"
+                },
                 "status": {
                   "column": "status"
                 },
                 "subject": {
                   "column": "subject"
+                },
+                "topic": {
+                  "column": "topic"
                 }
               },
               "namespaceId": "public",
@@ -2143,6 +2166,18 @@
               ],
               "typeName": "Difficulty"
             },
+            "EnquiryTopic": {
+              "kind": "postgres-enum",
+              "members": [
+                "GENERAL",
+                "OJT",
+                "CORPORATE",
+                "PROGRAM",
+                "CONSULTING",
+                "SUPPORT"
+              ],
+              "typeName": "EnquiryTopic"
+            },
             "MessageStatus": {
               "kind": "postgres-enum",
               "members": [
@@ -2632,6 +2667,11 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "program": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "status": {
                   "codecId": "pg/enum@1",
                   "dataType": "pg/enum",
@@ -2654,10 +2694,37 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
+                },
+                "topic": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "default": {
+                    "kind": "literal",
+                    "value": "GENERAL"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "EnquiryTopic"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "EnquiryTopic",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 }
               },
               "foreignKeys": [],
-              "indexes": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "ContactMessage_status_createdAt_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -3885,6 +3952,17 @@
                 "HARD"
               ]
             },
+            "EnquiryTopic": {
+              "kind": "valueSet",
+              "values": [
+                "GENERAL",
+                "OJT",
+                "CORPORATE",
+                "PROGRAM",
+                "CONSULTING",
+                "SUPPORT"
+              ]
+            },
             "MessageStatus": {
               "kind": "valueSet",
               "values": [
@@ -3962,7 +4040,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e39db9dc1d7fc04f01d8b223d01d2795d9a9f24b9b0442aa76c54645c44c8b42"
+    "storageHash": "4269d0ebb2518352965a28ce995c460d9dc55791eb89531306cfaf3455f9a140"
   },
   "execution": {
     "executionHash": "ce5c3591299a2db5153f0a9e998b3ed003215e0897cced23dc2261c51e0528e0",

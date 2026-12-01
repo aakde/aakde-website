@@ -2,6 +2,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch server.js",
+    "make-admin": "node scripts/make-admin.js",
     "db:emit": "prisma contract emit",
     "db:plan": "prisma migration plan",
     "db:migrate": "prisma db migrate",

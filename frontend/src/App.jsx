@@ -12,7 +12,8 @@ import Paramarsh from './pages/services/Paramarsh'
 import Sahyog from './pages/services/Sahyog'
 import { api } from './lib/api'
 import { signIn, signOut, markAuthReady } from './lib/access'
-import Profile from './pages/Profile' // adjust: the file that exports signIn / signOut
+import Profile from './pages/Profile' 
+import AdminEnquiries from './pages/admin/AdminEnquiries'
 
 export default function App() {
   // On page load, ask the server who is signed in, so the browser never
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="/services/paramarsh" element={<Paramarsh />} />
         <Route path="/services/sahyog" element={<Sahyog />} />
         <Route path="/sarav/test/:id" element={<TestPage />} />
+        <Route path="/admin" element={<AdminEnquiries />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

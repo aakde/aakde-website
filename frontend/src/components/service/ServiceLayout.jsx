@@ -18,8 +18,8 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
       <section data-theme="dark" className="relative overflow-hidden bg-navy text-main">
         <div
           aria-hidden="true"
-          data-speed="0.15"
-          className="pointer-events-none absolute inset-x-0 inset-y-[-15%] select-none overflow-hidden break-all font-mono text-[13px] leading-[1.35] tracking-[0.35em] text-white/6 will-change-transform mask-[radial-gradient(70%_70%_at_70%_40%,black,transparent)]"
+          data-speed="0.3"
+          className="pointer-events-none absolute inset-x-0 inset-y-[-20%] select-none overflow-hidden break-all font-mono text-[13px] leading-[1.35] tracking-[0.35em] text-white/[0.10] will-change-transform mask-[radial-gradient(75%_85%_at_72%_40%,black,transparent)]"
         >
           {DIGITS}
         </div>
@@ -35,12 +35,25 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
         </header>
 
         <div className="wrap relative py-20 md:py-28">
-          <p className="mb-5 animate-[rise_.8s_both] font-display text-sm font-semibold uppercase tracking-[0.2em] text-accent">by AAKDE</p>
-          <h1 className="animate-[rise_.8s_.1s_both] text-5xl font-bold tracking-tight md:text-7xl">
-            {name} <span className="ml-2 inline-block font-dev leading-[1.35] text-highlight">{word}</span>
-          </h1>
-          <p className="mt-5 max-w-2xl animate-[rise_.8s_.2s_both] font-display text-xl font-medium md:text-2xl">{subtitle}</p>
-          <p className="mt-4 max-w-xl animate-[rise_.8s_.3s_both] text-lg text-soft">{tagline}</p>
+          <div>
+            <p className="mb-3 animate-[rise_.8s_both] flex items-center gap-3 font-display text-xs font-semibold uppercase tracking-[0.22em] text-main md:text-sm">
+              <span aria-hidden="true" className="h-px w-8 bg-main" />
+              by AAKDE
+            </p>
+
+            <h1 className="mb-5 animate-[rise_.8s_.08s_both] font-display text-5xl font-bold leading-[1.05] tracking-tight text-accent sm:text-6xl lg:text-7xl">
+              {name} {word && <span className="ml-2 inline-block font-dev leading-[1.35]">{word}</span>}
+            </h1>
+
+            <p className="animate-[rise_.8s_.16s_both] text-xl font-semibold leading-[1.2] tracking-tight text-soft md:text-2xl">
+              {subtitle}
+            </p>
+          </div>
+
+          <p className="mt-5 max-w-lg animate-[rise_.8s_.3s_both] text-main md:text-lg">
+            {tagline}
+          </p>
+
           {ctas && (
             <div className="mt-10 flex animate-[rise_.8s_.4s_both] flex-wrap gap-3.5">
               {ctas.map((c) => (
@@ -55,7 +68,6 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
 
       <section data-theme="light" className="bg-paper pb-24 pt-4 text-main">
         <div className="wrap grid gap-20">
-          {/* Removed n="01" */}
           <SectionHead label="About" title={aboutHeading} mb="mb-0">{about}</SectionHead>
           {children}
           <Link to="/" className="btn btn-primary justify-self-start">Back to home</Link>

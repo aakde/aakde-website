@@ -321,6 +321,15 @@ enum MessageStatus {
   REPLIED
 }
 
+enum EnquiryTopic {
+  GENERAL
+  OJT
+  CORPORATE
+  PROGRAM
+  CONSULTING
+  SUPPORT
+}
+
 model ContactMessage {
   id        String        @id @default(cuid())
   name      String
@@ -328,8 +337,12 @@ model ContactMessage {
   phone     String?
   subject   String?
   message   String
+  topic     EnquiryTopic  @default(GENERAL)
+  program   String? // the course the person asked about, if any
   status    MessageStatus @default(NEW)
   createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
 }
 
 // Editable page text for the admin panel, e.g. key "home.hero" with the text as JSON.

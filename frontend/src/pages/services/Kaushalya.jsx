@@ -9,13 +9,13 @@ const FLAGSHIP = 'Advanced Credit Risk & Analytics Program'
 export default function Kaushalya() {
   return (
     <ServiceLayout
-      name="Skill Development"
-      word="कौशल्य"
-      subtitle="Analytics Training & Skill Development"
-      tagline="Build industry-ready capabilities in analytics, risk, and data science."
-      aboutHeading="About KAUSHALYA"
-      about="KAUSHALYA (कौशल्य), meaning skill, is AAKDE’s professional development platform focused on building industry-relevant capabilities in quantitative analytics, risk analytics, data science, and programming."
-    >
+  name="KAUSHALYA"
+  word="कौशल्य"
+  subtitle="Analytics Training & Skill Development"
+  tagline="Build industry-ready capabilities in analytics, risk, and data science."
+  aboutHeading="About KAUSHALYA"
+  about="KAUSHALYA (कौशल्य), meaning skill, is AAKDE’s professional development platform focused on building industry-relevant capabilities in quantitative analytics, risk analytics, data science, and programming."
+>
       <AudienceBlock
         title="Who we train"
         items={[

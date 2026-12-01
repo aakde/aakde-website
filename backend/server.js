@@ -6,6 +6,7 @@ import examRoutes from './routes/exams.js'
 import cookieParser from 'cookie-parser'
 import { loadUser } from './middleware/auth.js'
 import authRoutes from './routes/auth.js'
+import enquiryRoutes from './routes/enquiries.js'
 
 const app = express()
 app.set('trust proxy', 1) // Required behind Render's HTTPS reverse proxy
@@ -25,6 +26,7 @@ app.use(express.json())
 app.use(cookieParser())
 app.use(loadUser)
 app.use('/api/auth', authRoutes)
+app.use('/api', enquiryRoutes)
 
 app.get('/api/health', async (_req, res) => {
   try {

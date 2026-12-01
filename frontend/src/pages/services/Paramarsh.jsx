@@ -4,13 +4,13 @@ import { CardsBlock, ListBlock } from '../../components/service/ServiceBlocks'
 export default function Paramarsh() {
   return (
     <ServiceLayout
-      name=" PARAMARSH "
-      word="परामर्श"
-      subtitle="Analytics Consulting Services"
-      tagline="Quantitative solutions for complex business problems."
-      aboutHeading="About PARAMARSH"
-      about="We help organizations leverage data and analytics to solve critical business challenges."
-    >
+  name="PARAMARSH"
+  word="परामर्श"
+  subtitle="Analytics Consulting Services"
+  tagline="Quantitative solutions for complex business problems."
+  aboutHeading="About PARAMARSH"
+  about="We help organizations leverage data and analytics to solve critical business challenges."
+>
       <ListBlock
         title="Consulting areas"
         items={['Credit Risk Modeling', 'Probability of Default Estimation', 'Predictive Analytics', 'Forecasting Models', 'Portfolio Risk Analysis']}

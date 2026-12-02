@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import useScrollEffects from '../../hooks/useScrollEffects'
+import Navbar from '../Navbar'
 import Blend from '../Blend'
 import SectionHead from '../SectionHead'
 import { DIGITS } from '../ui'
-import logo from '../../assets/aakde_logo.png'
 
 /*
-  The frame every service page shares: navy header and title, a smooth fade, then the About text.
+  The frame every service page shares: the site navbar, a navy title section the same height as the
+  home hero, a smooth fade, then the About text.
   Each page passes its own words and puts its own sections inside as children.
 */
 export default function ServiceLayout({ name, word, subtitle, tagline, ctas, aboutHeading, about, children }) {
@@ -15,7 +15,14 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
 
   return (
     <>
-      <section data-theme="dark" className="relative overflow-hidden bg-navy text-main">
+      <Navbar />
+
+      {/* Same height as the home hero (88svh) so the fade starts at the same place on screen.
+          pt-18 clears the fixed navbar; remove it if your Navbar is sticky or in normal flow. */}
+      <section
+        data-theme="dark"
+        className="relative flex min-h-[88svh] flex-col justify-center overflow-hidden bg-navy  text-main"
+      >
         <div
           aria-hidden="true"
           data-speed="0.3"
@@ -24,17 +31,7 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
           {DIGITS}
         </div>
 
-        {/* Same simple header as the login and register pages */}
-        <header className="wrap relative flex h-18 items-center justify-between">
-          <Link to="/" aria-label="AAKDE home" className="shrink-0">
-            <img src={logo} alt="AAKDE" className="h-10 w-auto" />
-          </Link>
-          <Link to="/" className="inline-flex items-center gap-2 text-sm text-main/70 transition hover:text-main">
-            <ArrowLeft size={16} /> Back to home
-          </Link>
-        </header>
-
-        <div className="wrap relative py-20 md:py-28">
+        <div className="wrap relative py-16 md:py-20">
           <div>
             <p className="mb-3 animate-[rise_.8s_both] flex items-center gap-3 font-display text-xs font-semibold uppercase tracking-[0.22em] text-main md:text-sm">
               <span aria-hidden="true" className="h-px w-8 bg-main" />

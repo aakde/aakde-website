@@ -1,23 +1,61 @@
 import { tests as local } from './data/tests'
 
-/*
-  Where tests and attempts come from. Today: the local tests.js file and the browser's localStorage.
-  With a backend, replace the functions below (the rest of the app does not change):
-    getTests    = () => fetch('/api/tests').then((r) => r.json())
-    getTest     = (id) => fetch(`/api/tests/${id}`).then((r) => (r.ok ? r.json() : null))
-    getAttempts = () => fetch('/api/attempts').then((r) => r.json())
-    saveAttempt = (a) => fetch('/api/attempts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) }).then((r) => r.json())
-*/
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+const KEY = 'aakde.attempts.v1'
 
 export async function getTests() {
   return local
 }
 
 export async function getTest(id) {
+  try {
+    const res = await fetch(`${API_BASE}/api/tests/${encodeURIComponent(id)}`, {
+      credentials: 'include',
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data?.questions?.length || data?.hasBlueprint || data?.access === 'PAID') {
+        return data
+      }
+    }
+  } catch {
+    // Fall back to local fixture if backend is unreachable
+  }
   return local.find((t) => t.id === id) ?? null
 }
 
-const KEY = 'aakde.attempts.v1'
+export async function startTest(id) {
+  const res = await fetch(`${API_BASE}/api/tests/${encodeURIComponent(id)}/start`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data?.error || 'Failed to start test')
+    err.status = res.status
+    err.payload = data
+    throw err
+  }
+  return data
+}
+
+export async function submitAttempt(attemptId, responses) {
+  const res = await fetch(`${API_BASE}/api/attempts/${encodeURIComponent(attemptId)}/submit`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ responses }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data?.error || 'Failed to submit attempt')
+    err.status = res.status
+    err.payload = data
+    throw err
+  }
+  return data
+}
 
 export async function getAttempts() {
   try {
@@ -31,4 +69,38 @@ export async function saveAttempt(attempt) {
   const all = await getAttempts()
   localStorage.setItem(KEY, JSON.stringify([...all, attempt]))
   return attempt
+}
+
+export async function getMyAttempts() {
+  try {
+    const res = await fetch(`${API_BASE}/api/attempts/me`, {
+      credentials: 'include',
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (Array.isArray(data?.attempts)) {
+        return data.attempts
+      }
+    }
+  } catch {
+    // Fallback below if backend is unreachable
+  }
+
+  const localHistory = await getAttempts()
+  return localHistory.map((item, idx) => ({
+    id: item.attemptId ?? `local-${idx}`,
+    testId: item.testId,
+    testSlug: item.testId,
+    testTitle: item.testId,
+    examSlug: 'iss',
+    examName: 'ISS',
+    status: 'SUBMITTED',
+    score: Number(item.score ?? 0),
+    maxScore: Number(item.maxScore ?? 0),
+    correctCount: item.correctCount ?? 0,
+    wrongCount: item.wrongCount ?? 0,
+    skippedCount: item.skippedCount ?? 0,
+    startedAt: item.date ?? null,
+    submittedAt: item.date ?? null,
+  }))
 }

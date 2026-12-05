@@ -176,6 +176,7 @@ model Test {
   currency        String        @default("INR")
   durationMinutes Int
   instructions    String?
+  blueprint       Json?         // [{ "label": "Inference", "topicIds": ["..."], "count": 20, "marks": 1, "negativeMarks": 0.333333 }]
   status          PublishStatus @default(DRAFT)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt

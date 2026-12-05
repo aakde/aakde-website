@@ -2,7 +2,6 @@ import { DASH } from '../../../components/ui'
 import { exams } from '../data/exams'
 import { Legend } from './status'
 
-// Show marks the way people write them: 1, 0.25, 1/3, 2/3. Never a long decimal.
 function fmt(n) {
   const abs = Math.abs(n)
   const thirds = Math.round(abs * 3)
@@ -11,20 +10,28 @@ function fmt(n) {
 }
 
 export default function Instructions({ test, onStart }) {
-  const { questions, duration, marks } = test
-  const examName = exams.find((e) => e.id === test.exam)?.name ?? test.exam
+  const { questions = [], duration } = test
+  const totalQuestions = test.questionCount || questions.length
+  const firstQ = questions[0]
+  const resolvedMarks = test.marks ?? {
+    correct: Number(firstQ?.marks ?? 1),
+    wrong: Math.abs(Number(firstQ?.negativeMarks ?? 0)),
+  }
+  const examName = exams.find((e) => e.id === test.exam)?.name ?? test.exam ?? ''
   const facts = [
-    ['Questions', questions.length],
+    ['Questions', totalQuestions],
     ['Duration', `${duration} minutes`],
-    ['Correct', `+${fmt(marks.correct)}`],
-    ['Wrong', marks.wrong > 0 ? `−${fmt(marks.wrong)}` : 'No penalty'],
+    ['Correct', `+${fmt(resolvedMarks.correct)}`],
+    ['Wrong', resolvedMarks.wrong > 0 ? `−${fmt(resolvedMarks.wrong)}` : 'No penalty'],
     ['Not attempted', '0'],
   ]
 
   return (
     <div className="mx-auto max-w-3xl space-y-10">
       <div>
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{examName}</p>
+        {examName && (
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{examName}</p>
+        )}
         <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{test.title}</h1>
       </div>
 

@@ -1459,6 +1459,13 @@
                   }
                 }
               },
+              "blueprint": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -1613,6 +1620,9 @@
               "fields": {
                 "access": {
                   "column": "access"
+                },
+                "blueprint": {
+                  "column": "blueprint"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -3424,6 +3434,11 @@
                     "plane": "storage"
                   }
                 },
+                "blueprint": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamp-string@1",
                   "dataType": "pg/timestamp",
@@ -4040,7 +4055,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4269d0ebb2518352965a28ce995c460d9dc55791eb89531306cfaf3455f9a140"
+    "storageHash": "205651788e33975fd80650aabcaa9e90356342dd25d885eded93395b190c49ea"
   },
   "execution": {
     "executionHash": "ce5c3591299a2db5153f0a9e998b3ed003215e0897cced23dc2261c51e0528e0",

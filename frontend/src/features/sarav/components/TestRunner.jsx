@@ -5,6 +5,41 @@ import { Legend, STATUS_CLASS, statusOf } from './status'
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 const ghostBtn = 'btn border border-main/30 text-main hover:bg-main/10'
 
+function normalizeMathHtml(raw = '') {
+  let s = String(raw)
+
+  // 1. Unescape double-escaped delimiters and backslashes
+  s = s.split('\\\\(').join('\\(')
+  s = s.split('\\\\)').join('\\)')
+  s = s.split('\\\\').join('\\')
+
+  // 2. Repair mangled LaTeX commands from stripped control characters (\r, \n)
+  s = s.replace(/\\?\s*ight\b/g, '\\right')
+  s = s.replace(/(\s|\\)\beq\b/g, '$1\\neq')
+  s = s.replace(/(\s|\\)\bho\b/g, '$1\\rho')
+
+  // 3. Collapse newlines/carriage returns inside math blocks so LaTeX stays intact
+  s = s.replace(/(\\\(|\\\[)([\s\S]*?)(\\\)|\\\])/g, (_, open, body, close) => {
+    const cleanBody = body.replace(/[\r\n]+/g, ' ')
+    return `${open}${cleanBody}${close}`
+  })
+
+  return s
+}
+
+function MathLineText({ text }) {
+  const lines = normalizeMathHtml(text).split(/<br\s*\/?>/i)
+  return (
+    <>
+      {lines.map((line, idx) => (
+        <span key={idx}>
+          {idx > 0 && <br />}
+          {line}
+        </span>
+      ))}
+    </>
+  )
+}
 export default function TestRunner({ test, onSubmit }) {
   const { questions, duration } = test
   const n = questions.length
@@ -21,6 +56,7 @@ export default function TestRunner({ test, onSubmit }) {
   responsesRef.current = responses
   const startRef = useRef(Date.now())
   const doneRef = useRef(false)
+  const questionBoxRef = useRef(null)
 
   const finish = () => {
     if (doneRef.current) return
@@ -50,6 +86,23 @@ export default function TestRunner({ test, onSubmit }) {
   const q = questions[cur]
   const r = responses[q.id]
   const isLast = cur === n - 1
+
+  // Re-typeset MathJax whenever the active question changes
+  useEffect(() => {
+    const el = questionBoxRef.current
+    const mj = window.MathJax
+    if (!el || !mj) return
+
+    if (typeof mj.typesetClear === 'function') {
+      mj.typesetClear([el])
+    }
+    if (typeof mj.typesetPromise === 'function') {
+      mj.typesetPromise([el]).catch(() => {})
+    } else if (typeof mj.typeset === 'function') {
+      mj.typeset([el])
+    }
+  }, [q.id])
+
   const patch = (id, p) => setResponses((all) => ({ ...all, [id]: { ...all[id], ...p } }))
   const go = (i) => {
     const j = Math.max(0, Math.min(n - 1, i))
@@ -90,15 +143,19 @@ export default function TestRunner({ test, onSubmit }) {
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         {/* Question */}
         <div>
-          <div className={`border ${DASH} p-6 md:p-8`}>
+          <div ref={questionBoxRef} className={`border ${DASH} p-6 md:p-8`}>
             <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{q.topic}</p>
-            <h2 className="text-xl font-semibold leading-snug md:text-2xl">{q.text}</h2>
+            <h2 key={`${q.id}-text`} className="text-xl font-semibold leading-snug md:text-2xl">
+  <MathLineText text={q.text} />
+</h2>
             <div role="radiogroup" aria-label="Options" className="mt-6 grid gap-3">
               {q.options.map((opt, i) => {
                 const selected = r.answer === i
+                const optKey = typeof opt === 'string' ? i : opt.id
+                const optText = typeof opt === 'string' ? opt : opt.text
                 return (
                   <label
-                    key={i}
+                    key={optKey}
                     className={`flex cursor-pointer items-start gap-3 p-4 transition-colors ${
                       selected ? 'border border-solid border-primary bg-primary/5' : `border ${DASH} hover:bg-main/3`
                     }`}
@@ -110,7 +167,10 @@ export default function TestRunner({ test, onSubmit }) {
                       onChange={() => { patch(q.id, { answer: i }); setNotice(null) }}
                       className="mt-1.5 accent-primary"
                     />
-                    <span><span className="mr-2 font-semibold text-soft">{String.fromCharCode(65 + i)}.</span>{opt}</span>
+                    <span key={`${q.id}-opt-${i}`}>
+  <span className="mr-2 font-semibold text-soft">{String.fromCharCode(65 + i)}.</span>
+  <MathLineText text={optText} />
+</span>
                   </label>
                 )
               })}

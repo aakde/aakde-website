@@ -3,6 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import { db } from './db.js'
 import examRoutes from './routes/exams.js'
+import attemptRoutes from './routes/attempts.js'
 import cookieParser from 'cookie-parser'
 import { loadUser } from './middleware/auth.js'
 import authRoutes from './routes/auth.js'
@@ -27,6 +28,8 @@ app.use(cookieParser())
 app.use(loadUser)
 app.use('/api/auth', authRoutes)
 app.use('/api', enquiryRoutes)
+app.use('/api', examRoutes)
+app.use('/api', attemptRoutes)
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -37,7 +40,7 @@ app.get('/api/health', async (_req, res) => {
     res.status(500).json({ ok: false, error: err.message })
   }
 })
-app.use('/api', examRoutes)
+
 
 app.use((err, _req, res, _next) => {
   console.error(err)

@@ -5,9 +5,13 @@ import TestRunner from '../components/TestRunner'
 import Result from '../components/Result'
 import { scoreTest } from '../lib/scoring'
 import { buildTest, configFromParams } from '../lib/buildTest'
-import { getTest, saveAttempt } from '../testsApi'
+import { getTest, saveAttempt, startTest, submitAttempt } from '../testsApi'
 import { canTakeDemo, isLoggedIn, markFreeDemoUsed } from '../../../lib/access'
 import logo from '../../../assets/aakde_logo.png'
+
+function isDynamicBlueprintTest(t) {
+  return Boolean(t?.hasBlueprint || t?.access === 'PAID' || /-full-/.test(String(t?.id ?? '')))
+}
 
 /* One page, three steps: instructions -> test -> result */
 export default function TestPage() {
@@ -18,16 +22,40 @@ export default function TestPage() {
 
   // undefined = still loading, null = not found
   const [base, setBase] = useState(undefined)
+  const [sessionTest, setSessionTest] = useState(null)
+  const [attemptId, setAttemptId] = useState(null)
+  const [starting, setStarting] = useState(false)
+  const [startError, setStartError] = useState('')
+
   useEffect(() => {
     let live = true
     setBase(undefined)
-    getTest(id).then((t) => live && setBase(t?.questions?.length ? t : null))
+    setSessionTest(null)
+    setAttemptId(null)
+    setStartError('')
+    getTest(id).then((t) => {
+      if (!live) return
+      const valid = t && (t.questions?.length || isDynamicBlueprintTest(t))
+      setBase(valid ? t : null)
+    })
     return () => { live = false }
   }, [id])
 
   // The version of the test the student chose (questions and time come from the URL)
   const query = sp.toString()
-  const test = useMemo(() => (base ? buildTest(base, configFromParams(sp)) : null), [base, query]) // eslint-disable-line react-hooks/exhaustive-deps
+  const config = useMemo(() => configFromParams(sp), [query]) // eslint-disable-line react-hooks/exhaustive-deps
+  const test = useMemo(() => {
+    if (sessionTest) return sessionTest
+    if (!base) return null
+    if (!base.questions?.length && isDynamicBlueprintTest(base)) {
+      return {
+        ...base,
+        questions: [],
+        duration: base.duration ?? 120,
+      }
+    }
+    return buildTest(base, config)
+  }, [base, sessionTest, config])
 
   const [step, setStep] = useState('instructions')
   const [outcome, setOutcome] = useState(null)
@@ -54,26 +82,86 @@ export default function TestPage() {
 
   // A guest gets one free demo per exam. Any later attempt goes to sign in.
   // Only checked on the instructions step, so a test in progress or its result is never interrupted.
-  if (step === 'instructions' && !canTakeDemo(test.exam)) {
+  if (step === 'instructions' && !isDynamicBlueprintTest(test) && !canTakeDemo(test.exam)) {
     return <Navigate to="/login" replace state={{ from: location.pathname, reason: 'demo-limit' }} />
   }
 
   const submit = async (responses, timeTaken) => {
-    const result = scoreTest(test, responses)
-    await saveAttempt({ testId: test.id, score: result.score, maxScore: result.maxScore, timeTaken, date: new Date().toISOString() })
-    setOutcome({ responses, result, timeTaken })
+    const localResult = scoreTest(test, responses)
+    let finalResult = localResult
+
+    if (attemptId) {
+      try {
+        const serverGraded = await submitAttempt(attemptId, responses)
+        finalResult = {
+          ...localResult,
+          score: Number(serverGraded.score ?? localResult.score),
+          maxScore: Number(serverGraded.maxScore ?? localResult.maxScore),
+          correctCount: serverGraded.correctCount,
+          wrongCount: serverGraded.wrongCount,
+          skippedCount: serverGraded.skippedCount,
+        }
+      } catch (err) {
+        console.error('Server attempt submit failed, using local summary:', err)
+      }
+    }
+
+    await saveAttempt({
+      attemptId: attemptId ?? undefined,
+      testId: test.id,
+      score: finalResult.score,
+      maxScore: finalResult.maxScore,
+      timeTaken,
+      date: new Date().toISOString(),
+    })
+    setOutcome({ responses, result: finalResult, timeTaken })
     setStep('result')
     window.scrollTo({ top: 0 })
   }
+
   const exit = () => {
     if (window.confirm('Leave the test? Your answers will be lost.')) navigate('/services/sarav')
   }
-  const start = () => {
+
+  const start = async () => {
+    setStartError('')
+    if (isDynamicBlueprintTest(test)) {
+      if (!isLoggedIn()) {
+        navigate('/login', { replace: true, state: { from: location.pathname, reason: 'auth-required' } })
+        return
+      }
+      setStarting(true)
+      try {
+        const started = await startTest(test.id)
+        setAttemptId(started.attemptId)
+        setSessionTest(buildTest(started, config))
+        setStep('running')
+        window.scrollTo({ top: 0 })
+      } catch (err) {
+        if (err?.status === 401) {
+          navigate('/login', { replace: true, state: { from: location.pathname, reason: 'auth-required' } })
+          return
+        }
+        setStartError(err?.payload?.error || err?.message || 'Could not start test.')
+      } finally {
+        setStarting(false)
+      }
+      return
+    }
+
     if (!isLoggedIn()) markFreeDemoUsed(test.exam) // the free chance is used when the test begins
     setStep('running')
     window.scrollTo({ top: 0 })
   }
-  const retake = () => { setOutcome(null); setRound((r) => r + 1); setStep('instructions'); window.scrollTo({ top: 0 }) }
+
+  const retake = () => {
+    setAttemptId(null)
+    setSessionTest(null)
+    setOutcome(null)
+    setRound((r) => r + 1)
+    setStep('instructions')
+    window.scrollTo({ top: 0 })
+  }
 
   return (
     <div data-theme="light" className="min-h-svh bg-paper text-main">
@@ -90,7 +178,13 @@ export default function TestPage() {
       </header>
 
       <main className="wrap py-10 md:py-14">
-        {step === 'instructions' && <Instructions test={test} onStart={start} />}
+        {step === 'instructions' && (
+          <>
+            <Instructions test={test} onStart={start} />
+            {starting && <p role="status" className="mt-4 text-sm text-soft">Preparing weighted questions…</p>}
+            {startError && <p role="alert" className="mt-4 text-sm text-red-600">{startError}</p>}
+          </>
+        )}
         {step === 'running' && <TestRunner key={round} test={test} onSubmit={submit} />}
         {step === 'result' && <Result test={test} {...outcome} onRetake={retake} />}
       </main>

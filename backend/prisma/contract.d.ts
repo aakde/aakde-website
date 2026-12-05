@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'4269d0ebb2518352965a28ce995c460d9dc55791eb89531306cfaf3455f9a140'>;
+  StorageHashBase<'205651788e33975fd80650aabcaa9e90356342dd25d885eded93395b190c49ea'>;
 export type ExecutionHash =
   ExecutionHashBase<'ce5c3591299a2db5153f0a9e998b3ed003215e0897cced23dc2261c51e0528e0'>;
 export type ProfileHash =
@@ -552,6 +552,7 @@ export namespace Models {
   };
   export type public_Test = {
     access: FieldOutputTypes['public']['Test']['access'];
+    blueprint: FieldOutputTypes['public']['Test']['blueprint'];
     createdAt: FieldOutputTypes['public']['Test']['createdAt'];
     currency: FieldOutputTypes['public']['Test']['currency'];
     durationMinutes: FieldOutputTypes['public']['Test']['durationMinutes'];
@@ -1590,6 +1591,12 @@ type ContractBase = Omit<
                     readonly value: DefaultLiteralValue<'pg/enum@1', 'PAID'>;
                   };
                   readonly typeParams: { readonly typeName: 'TestAccess' };
+                  readonly many: false;
+                };
+                readonly blueprint: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly createdAt: {
@@ -2983,6 +2990,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly typeName: 'TestAccess' };
                 };
               };
+              readonly blueprint: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -3089,6 +3100,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly access: { readonly column: 'access' };
+                readonly blueprint: { readonly column: 'blueprint' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly currency: { readonly column: 'currency' };
                 readonly durationMinutes: { readonly column: 'durationMinutes' };

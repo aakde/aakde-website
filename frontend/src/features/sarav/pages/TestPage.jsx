@@ -163,13 +163,15 @@ export default function TestPage() {
     window.scrollTo({ top: 0 })
   }
 
+  const isRunning = step === 'running'
+
   return (
-    <div data-theme="light" className="min-h-svh bg-paper text-main">
-      <header data-theme="dark" className="bg-navy text-main">
-        <div className="wrap flex h-18 items-center justify-between gap-4">
-          <img src={logo} alt="AAKDE" className="h-10 w-auto" />
+    <div data-theme="light" className={`bg-paper text-main ${isRunning ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-svh'}`}>
+      <header data-theme="dark" className="shrink-0 bg-navy text-main">
+        <div className={`wrap flex items-center justify-between gap-4 ${isRunning ? 'h-14' : 'h-18'}`}>
+          <img src={logo} alt="AAKDE" className={isRunning ? 'h-8 w-auto' : 'h-10 w-auto'} />
           <p className="hidden truncate font-display text-sm font-semibold sm:block">{test.title}</p>
-          {step === 'running' ? (
+          {isRunning ? (
             <button type="button" onClick={exit} className="text-sm text-main/70 transition hover:text-main">Exit test</button>
           ) : (
             <Link to="/services/sarav" className="text-sm text-main/70 transition hover:text-main">Back to SARAV</Link>
@@ -177,7 +179,7 @@ export default function TestPage() {
         </div>
       </header>
 
-      <main className="wrap py-10 md:py-14">
+      <main className={`wrap ${isRunning ? 'min-h-0 flex-1 overflow-hidden py-3 md:py-4' : 'py-10 md:py-14'}`}>
         {step === 'instructions' && (
           <>
             <Instructions test={test} onStart={start} />

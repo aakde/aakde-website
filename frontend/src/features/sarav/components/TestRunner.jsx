@@ -40,6 +40,7 @@ function MathLineText({ text }) {
     </>
   )
 }
+
 export default function TestRunner({ test, onSubmit }) {
   const { questions, duration } = test
   const n = questions.length
@@ -134,21 +135,21 @@ export default function TestRunner({ test, onSubmit }) {
   const answeredTotal = counts.answered + counts['answered-marked']
 
   return (
-    <div>
-      <div className="sticky top-0 z-10 -mx-6 mb-8 flex items-center justify-between border-b border-line bg-paper/90 px-6 py-3 backdrop-blur-md">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="mb-3 flex shrink-0 items-center justify-between border-b border-line bg-paper/90 py-2">
         <p className="text-sm font-medium text-soft">Question {cur + 1} of {n}</p>
-        <p role="timer" className={`font-display text-2xl font-semibold tabular-nums ${left <= 60 ? 'text-danger' : ''}`}>{fmt(left)}</p>
+        <p role="timer" className={`font-display text-xl font-semibold tabular-nums md:text-2xl ${left <= 60 ? 'text-danger' : ''}`}>{fmt(left)}</p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
+      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[1fr_300px]">
         {/* Question */}
-        <div>
-          <div ref={questionBoxRef} className={`border ${DASH} p-6 md:p-8`}>
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{q.topic}</p>
-            <h2 key={`${q.id}-text`} className="text-xl font-semibold leading-snug md:text-2xl">
-  <MathLineText text={q.text} />
-</h2>
-            <div role="radiogroup" aria-label="Options" className="mt-6 grid gap-3">
+        <div className="flex min-h-0 flex-col">
+          <div ref={questionBoxRef} className={`min-h-0 flex-1 overflow-y-auto border ${DASH} p-4 md:p-6`}>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{q.topic}</p>
+            <h2 key={`${q.id}-text`} className="text-lg font-semibold leading-snug md:text-xl">
+              <MathLineText text={q.text} />
+            </h2>
+            <div role="radiogroup" aria-label="Options" className="mt-4 grid gap-2.5">
               {q.options.map((opt, i) => {
                 const selected = r.answer === i
                 const optKey = typeof opt === 'string' ? i : opt.id
@@ -156,7 +157,7 @@ export default function TestRunner({ test, onSubmit }) {
                 return (
                   <label
                     key={optKey}
-                    className={`flex cursor-pointer items-start gap-3 p-4 transition-colors ${
+                    className={`flex cursor-pointer items-start gap-3 p-3 transition-colors ${
                       selected ? 'border border-solid border-primary bg-primary/5' : `border ${DASH} hover:bg-main/3`
                     }`}
                   >
@@ -165,53 +166,56 @@ export default function TestRunner({ test, onSubmit }) {
                       name={q.id}
                       checked={selected}
                       onChange={() => { patch(q.id, { answer: i }); setNotice(null) }}
-                      className="mt-1.5 accent-primary"
+                      className="mt-1 accent-primary"
                     />
-                    <span key={`${q.id}-opt-${i}`}>
-  <span className="mr-2 font-semibold text-soft">{String.fromCharCode(65 + i)}.</span>
-  <MathLineText text={optText} />
-</span>
+                    <span key={`${q.id}-opt-${i}`} className="text-sm md:text-base">
+                      <span className="mr-2 font-semibold text-soft">{String.fromCharCode(65 + i)}.</span>
+                      <MathLineText text={optText} />
+                    </span>
                   </label>
                 )
               })}
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-3 flex shrink-0 flex-wrap items-center gap-2.5">
             <button type="button" className={ghostBtn} onClick={() => go(cur - 1)} disabled={cur === 0}>Previous</button>
             <button type="button" className={ghostBtn} onClick={() => { patch(q.id, { answer: null }); setNotice(null) }} disabled={r.answer == null}>Clear response</button>
             <button type="button" className={ghostBtn} onClick={markNext}>{isLast ? 'Mark for Review' : <>Mark for Review &amp; Next</>}</button>
             <button type="button" className="btn btn-primary" onClick={saveNext}>{isLast ? 'Save' : <>Save &amp; Next</>}</button>
+            {notice?.text && (
+              <p role="status" aria-live="polite" className={`ml-1 text-xs font-medium md:text-sm ${notice.ok ? 'text-success' : 'text-soft'}`}>
+                {notice.text}
+              </p>
+            )}
           </div>
-
-          <p role="status" aria-live="polite" className={`mt-3 min-h-5 text-sm font-medium ${notice?.ok ? 'text-success' : 'text-soft'}`}>
-            {notice?.text}
-          </p>
         </div>
 
         {/* Palette */}
-        <aside className={`h-fit border ${DASH} p-6`}>
-          <h3 className="mb-4 text-sm font-semibold uppercase tracking-[0.15em]">Question palette</h3>
-          <div className="grid grid-cols-5 gap-2">
-            {questions.map((x, i) => {
-              const s = statusOf(responses[x.id])
-              return (
-                <button
-                  key={x.id}
-                  type="button"
-                  onClick={() => go(i)}
-                  aria-label={`Question ${i + 1}`}
-                  aria-current={i === cur ? 'true' : undefined}
-                  className={`relative grid h-10 w-10 place-items-center rounded text-sm font-semibold ${STATUS_CLASS[s]} ${i === cur ? 'ring-2 ring-primary ring-offset-2 ring-offset-paper' : ''}`}
-                >
-                  {i + 1}
-                  {s === 'answered-marked' && <i className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-success" />}
-                </button>
-              )
-            })}
+        <aside className={`flex min-h-0 flex-col justify-between overflow-y-auto border ${DASH} p-4 md:p-5`}>
+          <div>
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.15em]">Question palette</h3>
+            <div className="grid grid-cols-5 gap-1.5">
+              {questions.map((x, i) => {
+                const s = statusOf(responses[x.id])
+                return (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => go(i)}
+                    aria-label={`Question ${i + 1}`}
+                    aria-current={i === cur ? 'true' : undefined}
+                    className={`relative grid h-9 w-9 place-items-center rounded text-xs font-semibold ${STATUS_CLASS[s]} ${i === cur ? 'ring-2 ring-primary ring-offset-2 ring-offset-paper' : ''}`}
+                  >
+                    {i + 1}
+                    {s === 'answered-marked' && <i className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-success" />}
+                  </button>
+                )
+              })}
+            </div>
+            <div className={`mt-4 border-t ${DASH} pt-3`}><Legend /></div>
           </div>
-          <div className={`mt-6 border-t ${DASH} pt-6`}><Legend /></div>
-          <button type="button" className="btn btn-primary mt-6 w-full" onClick={() => setConfirming(true)}>Submit test</button>
+          <button type="button" className="btn btn-primary mt-4 w-full shrink-0" onClick={() => setConfirming(true)}>Submit test</button>
         </aside>
       </div>
 

@@ -9,14 +9,27 @@ function fmt(n) {
   return String(Math.round(abs * 100) / 100)
 }
 
+function parseQuestionCountFromInstructions(instructions = '') {
+  const match = String(instructions).match(/(\d+)\s+questions?\b/i)
+  return match ? Number(match[1]) : 0
+}
+
 export default function Instructions({ test, onStart }) {
   const { questions = [], duration } = test
-  const totalQuestions = test.questionCount || questions.length
+  const totalQuestions =
+    test.questionCount ??
+    test.totalQuestions ??
+    (questions.length > 0 ? questions.length : parseQuestionCountFromInstructions(test.instructions))
+
   const firstQ = questions[0]
+  const bpMarks = test.blueprint?.marks ?? test.blueprint
   const resolvedMarks = test.marks ?? {
-    correct: Number(firstQ?.marks ?? 1),
-    wrong: Math.abs(Number(firstQ?.negativeMarks ?? 0)),
+    correct: Number(firstQ?.marks ?? test.correctMarks ?? bpMarks?.correct ?? 1),
+    wrong: Math.abs(
+      Number(firstQ?.negativeMarks ?? test.wrongMarks ?? test.negativeMarking ?? bpMarks?.wrong ?? 0)
+    ),
   }
+
   const examName = exams.find((e) => e.id === test.exam)?.name ?? test.exam ?? ''
   const facts = [
     ['Questions', totalQuestions],

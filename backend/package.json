@@ -6,7 +6,8 @@
     "db:emit": "prisma contract emit",
     "db:plan": "prisma migration plan",
     "db:migrate": "prisma db migrate",
-    "db:seed": "node scripts/seed.js"
+    "db:seed": "node scripts/seed.js",
+    "start": "node server.js"
   },
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.20",

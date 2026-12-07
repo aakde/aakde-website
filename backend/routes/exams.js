@@ -39,6 +39,17 @@ function toUtcTimestampString(dateObj = new Date()) {
   return dateObj.toISOString()
 }
 
+function isDemoTestRecord(test) {
+  if (!test) return false
+  if (typeof test.slug === 'string' && test.slug.toLowerCase().includes('demo')) {
+    return true
+  }
+  if (Array.isArray(test.access)) {
+    return test.access.includes('DEMO')
+  }
+  return test.access === 'DEMO'
+}
+
 // GET /api/exams -> all published exams
 router.get('/exams', async (_req, res) => {
   const exams = await P.Exam.where({ status: 'PUBLISHED' })
@@ -129,7 +140,7 @@ router.get('/tests/:slug', async (req, res) => {
   })
 })
 
-// POST /api/tests/:slug/start -> weighted questions excluding seen questions
+// POST /api/tests/:slug/start -> start blueprint test (unseen only) or static TestQuestion demo test
 router.post('/tests/:slug/start', requireAuth, async (req, res) => {
   try {
     const userId = req.user.id
@@ -140,9 +151,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
 
     const exam = await P.Exam.where({ id: test.examId }).first()
     const blueprint = Array.isArray(test.blueprint) ? test.blueprint : null
-    if (!blueprint || blueprint.length === 0) {
-      return res.status(400).json({ error: 'Test has no topic blueprint configured' })
-    }
+    const isDemo = isDemoTestRecord(test)
 
     // Resume an active IN_PROGRESS attempt if not expired
     const inProgress = await P.Attempt.where({
@@ -179,68 +188,102 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       })
     }
 
-    // Collect every questionId this user has ever seen across all attempts
-    const pastAttempts = await P.Attempt.where({ userId }).all()
-    const seenIds = new Set()
-    for (const att of pastAttempts) {
-      const items = await P.AttemptItem.where({ attemptId: att.id }).all()
-      for (const item of items) {
-        seenIds.add(item.questionId)
+    let picked = []
+
+    if (!blueprint || blueprint.length === 0) {
+      const links = await P.TestQuestion.where({ testId: test.id })
+        .orderBy((l) => l.position.asc())
+        .all()
+
+      if (!links || links.length === 0) {
+        return res.status(400).json({ error: 'Test has no topic blueprint or questions configured' })
       }
-    }
 
-    // Load PUBLISHED questions and child topics
-    const allPublished = await P.Question.where({ status: 'PUBLISHED' })
-      .include('options', (o) => o.orderBy((x) => x.position.asc()))
-      .all()
+      const loaded = (
+        await Promise.all(
+          links.map(async (link) => {
+            const q = await P.Question.where({ id: link.questionId })
+              .include('options', (o) => o.orderBy((x) => x.position.asc()))
+              .first()
 
-    const allTopics = await P.Topic.all()
-    const childrenByParent = new Map()
-    for (const t of allTopics) {
-      if (!t.parentId) continue
-      const list = childrenByParent.get(t.parentId) ?? []
-      list.push(t.id)
-      childrenByParent.set(t.parentId, list)
-    }
+            if (!q || q.status !== 'PUBLISHED') return null
 
-    const picked = []
+            return {
+              question: q,
+              marks: Number(link.marks ?? 1),
+              negativeMarks: Number(link.negativeMarks ?? 0),
+            }
+          })
+        )
+      ).filter(Boolean)
 
-    for (const bucket of blueprint) {
-      const baseIds = Array.isArray(bucket.topicIds) ? bucket.topicIds : []
-      const topicSet = new Set(baseIds)
-      for (const tid of baseIds) {
-        for (const childId of childrenByParent.get(tid) ?? []) {
-          topicSet.add(childId)
+      if (loaded.length === 0) {
+        return res.status(409).json({ error: 'NO_PUBLISHED_QUESTIONS_AVAILABLE' })
+      }
+
+      picked = isDemo ? shuffleInPlace([...loaded]) : loaded
+    } else {
+      // Collect every questionId this user has ever seen across all attempts (full tests)
+      const pastAttempts = await P.Attempt.where({ userId }).all()
+      const seenIds = new Set()
+      for (const att of pastAttempts) {
+        const items = await P.AttemptItem.where({ attemptId: att.id }).all()
+        for (const item of items) {
+          seenIds.add(item.questionId)
         }
       }
 
-      const pool = allPublished.filter(
-        (q) => topicSet.has(q.topicId) && !seenIds.has(q.id)
-      )
-      shuffleInPlace(pool)
+      // Load PUBLISHED questions and child topics
+      const allPublished = await P.Question.where({ status: 'PUBLISHED' })
+        .include('options', (o) => o.orderBy((x) => x.position.asc()))
+        .all()
 
-      const needed = Number(bucket.count) || 0
-      const chosen = pool.slice(0, needed)
-
-      if (chosen.length < needed) {
-        return res.status(409).json({
-          error: 'INSUFFICIENT_UNSEEN_QUESTIONS',
-          bucket: bucket.label ?? baseIds.join(','),
-          required: needed,
-          available: chosen.length,
-        })
+      const allTopics = await P.Topic.all()
+      const childrenByParent = new Map()
+      for (const t of allTopics) {
+        if (!t.parentId) continue
+        const list = childrenByParent.get(t.parentId) ?? []
+        list.push(t.id)
+        childrenByParent.set(t.parentId, list)
       }
 
-      const marks = Number(bucket.marks ?? 1)
-      const negativeMarks = Number(bucket.negativeMarks ?? 0)
+      for (const bucket of blueprint) {
+        const baseIds = Array.isArray(bucket.topicIds) ? bucket.topicIds : []
+        const topicSet = new Set(baseIds)
+        for (const tid of baseIds) {
+          for (const childId of childrenByParent.get(tid) ?? []) {
+            topicSet.add(childId)
+          }
+        }
 
-      for (const q of chosen) {
-        seenIds.add(q.id)
-        picked.push({ question: q, marks, negativeMarks })
+        const pool = allPublished.filter(
+          (q) => topicSet.has(q.topicId) && !seenIds.has(q.id)
+        )
+        shuffleInPlace(pool)
+
+        const needed = Number(bucket.count) || 0
+        const chosen = pool.slice(0, needed)
+
+        if (chosen.length < needed) {
+          return res.status(409).json({
+            error: 'INSUFFICIENT_UNSEEN_QUESTIONS',
+            bucket: bucket.label ?? baseIds.join(','),
+            required: needed,
+            available: chosen.length,
+          })
+        }
+
+        const marks = Number(bucket.marks ?? 1)
+        const negativeMarks = Number(bucket.negativeMarks ?? 0)
+
+        for (const q of chosen) {
+          seenIds.add(q.id)
+          picked.push({ question: q, marks, negativeMarks })
+        }
       }
+
+      shuffleInPlace(picked)
     }
-
-    shuffleInPlace(picked)
 
     const expiresMs = nowMs + test.durationMinutes * 60 * 1000
     const startedAt = toUtcTimestampString(new Date(nowMs))
@@ -268,6 +311,8 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
           text: question.text,
           type: question.type,
           explanation: question.explanation ?? null,
+          numericAnswer: question.numericAnswer ?? null,
+          numericTolerance: question.numericTolerance ?? null,
           options: (question.options ?? []).map((opt) => ({
             id: opt.id,
             text: opt.text,

@@ -97,6 +97,7 @@ export default function AdminEnquiries() {
         <div>
           <h1 className="text-3xl font-semibold">No access</h1>
           <p className="mt-3 text-soft">This page is for AAKDE staff. Your account is not a staff account.</p>
+          <Link to="/admin/questions" className="text-main/70 transition hover:text-main">Questions</Link>
           <Link to="/" className="btn btn-primary mt-8">Back to the website</Link>
         </div>
       </main>

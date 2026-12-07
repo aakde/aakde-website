@@ -14,6 +14,7 @@ import { api } from './lib/api'
 import { signIn, signOut, markAuthReady } from './lib/access'
 import Profile from './pages/Profile' 
 import AdminEnquiries from './pages/admin/AdminEnquiries'
+import AdminQuestions from './pages/admin/AdminQuestions'
 
 export default function App() {
   // On page load, ask the server who is signed in, so the browser never
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/services/sahyog" element={<Sahyog />} />
         <Route path="/sarav/test/:id" element={<TestPage />} />
         <Route path="/admin" element={<AdminEnquiries />} />
+        <Route path="/admin/questions" element={<AdminQuestions />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

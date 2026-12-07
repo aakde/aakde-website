@@ -14,8 +14,14 @@ export async function getTest(id) {
     })
     if (res.ok) {
       const data = await res.json()
-      if (data?.questions?.length || data?.hasBlueprint || data?.access === 'PAID') {
-        return data
+      const testId = String(data?.id ?? data?.slug ?? '')
+      if (
+        data?.questions?.length ||
+        data?.hasBlueprint ||
+        data?.access === 'PAID' ||
+        /-full-/.test(testId)
+      ) {
+        return { ...data, id: data?.id ?? data?.slug ?? id }
       }
     }
   } catch {

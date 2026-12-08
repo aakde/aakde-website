@@ -166,8 +166,8 @@ export default function TestPage() {
   const isRunning = step === 'running'
 
   return (
-    <div data-theme="light" className={`bg-paper text-main ${isRunning ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-svh'}`}>
-      <header data-theme="dark" className="shrink-0 bg-navy text-main">
+    <div data-theme="light" className="min-h-svh bg-paper text-main">
+      <header data-theme="dark" className="bg-navy text-main">
         <div className={`wrap flex items-center justify-between gap-4 ${isRunning ? 'h-14' : 'h-18'}`}>
           <img src={logo} alt="AAKDE" className={isRunning ? 'h-8 w-auto' : 'h-10 w-auto'} />
           <p className="hidden truncate font-display text-sm font-semibold sm:block">{test.title}</p>
@@ -179,7 +179,7 @@ export default function TestPage() {
         </div>
       </header>
 
-      <main className={`wrap ${isRunning ? 'min-h-0 flex-1 overflow-hidden py-3 md:py-4' : 'py-10 md:py-14'}`}>
+      <main className={`wrap ${isRunning ? 'py-4 md:py-6' : 'py-10 md:py-14'}`}>
         {step === 'instructions' && (
           <>
             <Instructions test={test} onStart={start} />

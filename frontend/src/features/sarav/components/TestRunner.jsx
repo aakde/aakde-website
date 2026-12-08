@@ -41,8 +41,22 @@ function MathLineText({ text }) {
   )
 }
 
+function typesetContainer(el, { clearFirst = false } = {}) {
+  const mj = window.MathJax
+  if (!el || !mj) return
+
+  if (clearFirst && typeof mj.typesetClear === 'function') {
+    mj.typesetClear([el])
+  }
+  if (typeof mj.typesetPromise === 'function') {
+    mj.typesetPromise([el]).catch(() => {})
+  } else if (typeof mj.typeset === 'function') {
+    mj.typeset([el])
+  }
+}
+
 export default function TestRunner({ test, onSubmit }) {
-  const { questions, duration } = test
+  const { questions = [], duration } = test
   const n = questions.length
 
   const [responses, setResponses] = useState(() =>
@@ -85,24 +99,39 @@ export default function TestRunner({ test, onSubmit }) {
   }, [])
 
   const q = questions[cur]
-  const r = responses[q.id]
+  const r = q ? responses[q.id] : null
   const isLast = cur === n - 1
+  const options = Array.isArray(q?.options) ? q.options : []
 
-  // Re-typeset MathJax whenever the active question changes
+  // Clear only when switching questions; re-typeset without clearing on resize
   useEffect(() => {
     const el = questionBoxRef.current
-    const mj = window.MathJax
-    if (!el || !mj) return
+    if (!el || !q) return
 
-    if (typeof mj.typesetClear === 'function') {
-      mj.typesetClear([el])
+    typesetContainer(el, { clearFirst: true })
+
+    let resizeTimer = null
+    const handleResize = () => {
+      clearTimeout(resizeTimer)
+      resizeTimer = setTimeout(() => {
+        typesetContainer(questionBoxRef.current, { clearFirst: false })
+      }, 120)
     }
-    if (typeof mj.typesetPromise === 'function') {
-      mj.typesetPromise([el]).catch(() => {})
-    } else if (typeof mj.typeset === 'function') {
-      mj.typeset([el])
+
+    window.addEventListener('resize', handleResize)
+    return () => {
+      clearTimeout(resizeTimer)
+      window.removeEventListener('resize', handleResize)
     }
-  }, [q.id])
+  }, [q?.id, options.length])
+
+  if (n === 0 || !q || !r) {
+    return (
+      <div className={`border ${DASH} p-6 text-center`}>
+        <p className="text-soft">No questions available for this test.</p>
+      </div>
+    )
+  }
 
   const patch = (id, p) => setResponses((all) => ({ ...all, [id]: { ...all[id], ...p } }))
   const go = (i) => {
@@ -135,30 +164,59 @@ export default function TestRunner({ test, onSubmit }) {
   const answeredTotal = counts.answered + counts['answered-marked']
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-3 flex shrink-0 items-center justify-between border-b border-line bg-paper/90 py-2">
+    <div className="flex flex-col">
+      <style>{`
+        [role="radiogroup"] mjx-container,
+        [role="radiogroup"] mjx-container * {
+          color: #111827 !important;
+          fill: #111827 !important;
+          opacity: 1 !important;
+          visibility: visible !important;
+        }
+        .question-content {
+          overflow-x: auto;
+        }
+        .question-content table {
+          max-width: 100%;
+          font-size: 0.875rem;
+          border-collapse: collapse;
+        }
+      `}</style>
+
+      <div className="mb-3 flex items-center justify-between border-b border-line bg-paper/90 py-2">
         <p className="text-sm font-medium text-soft">Question {cur + 1} of {n}</p>
         <p role="timer" className={`font-display text-xl font-semibold tabular-nums md:text-2xl ${left <= 60 ? 'text-danger' : ''}`}>{fmt(left)}</p>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[1fr_300px]">
-        {/* Question */}
-        <div className="flex min-h-0 flex-col">
-          <div ref={questionBoxRef} className={`min-h-0 flex-1 overflow-y-auto border ${DASH} p-4 md:p-6`}>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {/* Question + Options (no inner scroll) */}
+        <div className="flex min-w-0 flex-col">
+          <div ref={questionBoxRef} className={`question-content min-w-0 border ${DASH} p-4 md:p-5`}>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{q.topic}</p>
-            <h2 key={`${q.id}-text`} className="text-lg font-semibold leading-snug md:text-xl">
+            <h2
+              key={`${q.id}-text`}
+              style={{ color: '#0f172a' }}
+              className="text-base font-semibold leading-snug md:text-lg"
+            >
               <MathLineText text={q.text} />
             </h2>
-            <div role="radiogroup" aria-label="Options" className="mt-4 grid gap-2.5">
-              {q.options.map((opt, i) => {
+            <div role="radiogroup" aria-label="Options" className="mt-3.5 grid gap-2">
+              {options.map((opt, i) => {
                 const selected = r.answer === i
-                const optKey = typeof opt === 'string' ? i : opt.id
+                const optKey = typeof opt === 'string' ? i : (opt.id ?? i)
                 const optText = typeof opt === 'string' ? opt : opt.text
                 return (
                   <label
                     key={optKey}
-                    className={`flex cursor-pointer items-start gap-3 p-3 transition-colors ${
-                      selected ? 'border border-solid border-primary bg-primary/5' : `border ${DASH} hover:bg-main/3`
+                    style={{
+                      color: '#111827',
+                      backgroundColor: selected ? undefined : '#ffffff',
+                      opacity: 1,
+                    }}
+                    className={`flex cursor-pointer items-start gap-2.5 px-3 py-2.5 transition-colors ${
+                      selected
+                        ? 'border border-solid border-primary bg-primary/10'
+                        : `border ${DASH} hover:bg-slate-50`
                     }`}
                   >
                     <input
@@ -166,10 +224,16 @@ export default function TestRunner({ test, onSubmit }) {
                       name={q.id}
                       checked={selected}
                       onChange={() => { patch(q.id, { answer: i }); setNotice(null) }}
-                      className="mt-1 accent-primary"
+                      className="mt-1 shrink-0 accent-primary"
                     />
-                    <span key={`${q.id}-opt-${i}`} className="text-sm md:text-base">
-                      <span className="mr-2 font-semibold text-soft">{String.fromCharCode(65 + i)}.</span>
+                    <span
+                      key={`${q.id}-opt-${i}`}
+                      style={{ color: '#111827', opacity: 1, visibility: 'visible' }}
+                      className="inline-block text-xs font-medium leading-snug sm:text-sm"
+                    >
+                      <span style={{ color: '#374151' }} className="mr-1.5 font-semibold">
+                        {String.fromCharCode(65 + i)}.
+                      </span>
                       <MathLineText text={optText} />
                     </span>
                   </label>
@@ -178,7 +242,7 @@ export default function TestRunner({ test, onSubmit }) {
             </div>
           </div>
 
-          <div className="mt-3 flex shrink-0 flex-wrap items-center gap-2.5">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <button type="button" className={ghostBtn} onClick={() => go(cur - 1)} disabled={cur === 0}>Previous</button>
             <button type="button" className={ghostBtn} onClick={() => { patch(q.id, { answer: null }); setNotice(null) }} disabled={r.answer == null}>Clear response</button>
             <button type="button" className={ghostBtn} onClick={markNext}>{isLast ? 'Mark for Review' : <>Mark for Review &amp; Next</>}</button>
@@ -192,7 +256,7 @@ export default function TestRunner({ test, onSubmit }) {
         </div>
 
         {/* Palette */}
-        <aside className={`flex min-h-0 flex-col justify-between overflow-y-auto border ${DASH} p-4 md:p-5`}>
+        <aside className={`flex flex-col justify-between border ${DASH} p-4 md:p-5`}>
           <div>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.15em]">Question palette</h3>
             <div className="grid grid-cols-5 gap-1.5">
@@ -215,7 +279,7 @@ export default function TestRunner({ test, onSubmit }) {
             </div>
             <div className={`mt-4 border-t ${DASH} pt-3`}><Legend /></div>
           </div>
-          <button type="button" className="btn btn-primary mt-4 w-full shrink-0" onClick={() => setConfirming(true)}>Submit test</button>
+          <button type="button" className="btn btn-primary mt-4 w-full" onClick={() => setConfirming(true)}>Submit test</button>
         </aside>
       </div>
 

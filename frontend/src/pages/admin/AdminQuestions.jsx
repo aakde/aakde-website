@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
 import { api } from '../../lib/api'
 import useAuth from '../../hooks/useAuth'
 import { DASH } from '../../components/ui'
-import logo from '../../assets/aakde_logo.png'
 
 const EMPTY_FORM = {
   id: null,
   text: '',
   topicId: '',
-  type: 'SINGLE_CHOICE',
+  type: 'MCQ',
   difficulty: 'MEDIUM',
   status: 'PUBLISHED',
   explanation: '',
@@ -24,7 +22,7 @@ const EMPTY_FORM = {
 }
 
 const ghostBtn = 'btn border border-main/30 px-4 py-2 text-sm text-main hover:bg-main/10'
-const isMultiType = (type) => type === 'MSQ' || type === 'MULTIPLE_CHOICE'
+const isMultiType = (type) => type === 'MSQ'
 const isNumericType = (type) => type === 'NUMERICAL'
 
 function normalizeMathText(raw = '') {
@@ -81,9 +79,7 @@ function typesetElement(el) {
 }
 
 export default function AdminQuestions() {
-  const { user, isLoggedIn, ready, logout } = useAuth()
-  const location = useLocation()
-  const allowed = user?.role === 'ADMIN' || user?.role === 'STAFF'
+  const { logout } = useAuth()
 
   const [questions, setQuestions] = useState(null)
   const [topics, setTopics] = useState([])
@@ -97,8 +93,8 @@ export default function AdminQuestions() {
 
   const handleError = useCallback(
     (err) => {
-      if (err.status === 401) Promise.resolve(logout()).catch(() => {})
-      else setError(err.message || 'Request failed')
+      if (err?.status === 401 || err?.status === 403) Promise.resolve(logout()).catch(() => {})
+      else setError(err?.message || 'Request failed')
     },
     [logout]
   )
@@ -113,10 +109,7 @@ export default function AdminQuestions() {
       const data = await api(`/admin/questions${qs ? `?${qs}` : ''}`)
       setQuestions(data.questions ?? [])
       setTopics(data.topics ?? [])
-      setForm((prev) => ({
-        ...prev,
-        topicId: prev.topicId || data.topics?.[0]?.id || '',
-      }))
+      setForm((prev) => (prev.topicId ? prev : { ...prev, topicId: data.topics?.[0]?.id || '' }))
     } catch (err) {
       handleError(err)
       setQuestions((curr) => curr ?? [])
@@ -124,8 +117,8 @@ export default function AdminQuestions() {
   }, [handleError, search, topicFilter])
 
   useEffect(() => {
-    if (ready && allowed) load()
-  }, [ready, allowed, load])
+    load()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     typesetElement(listRef.current)
@@ -144,7 +137,7 @@ export default function AdminQuestions() {
       id: q.id,
       text: normalizeMathText(q.text ?? ''),
       topicId: q.topicId ?? '',
-      type: q.type ?? 'SINGLE_CHOICE',
+      type: q.type ?? 'MCQ',
       difficulty: q.difficulty ?? 'MEDIUM',
       status: q.status ?? 'PUBLISHED',
       explanation: normalizeMathText(q.explanation ?? ''),
@@ -158,6 +151,21 @@ export default function AdminQuestions() {
               isCorrect: Boolean(o.isCorrect),
             }))
           : EMPTY_FORM.options,
+    })
+  }
+
+  const changeType = (nextType) => {
+    setForm((prev) => {
+      if (nextType === 'MCQ') {
+        const firstCorrect = prev.options.findIndex((o) => o.isCorrect)
+        const activeIdx = firstCorrect >= 0 ? firstCorrect : 0
+        return {
+          ...prev,
+          type: nextType,
+          options: prev.options.map((opt, i) => ({ ...opt, isCorrect: i === activeIdx })),
+        }
+      }
+      return { ...prev, type: nextType }
     })
   }
 
@@ -225,275 +233,245 @@ export default function AdminQuestions() {
     }
   }
 
-  if (!ready) return null
-  if (!isLoggedIn) return <Navigate to="/login" replace state={{ from: location.pathname }} />
-  if (!allowed) {
-    return (
-      <main data-theme="light" className="grid min-h-svh place-items-center bg-paper p-6 text-center text-main">
-        <div>
-          <h1 className="text-3xl font-semibold">No access</h1>
-          <p className="mt-3 text-soft">This page is for AAKDE staff.</p>
-          <Link to="/" className="btn btn-primary mt-8">Back to the website</Link>
-        </div>
-      </main>
-    )
-  }
-
   return (
-    <div data-theme="light" className="min-h-svh bg-paper text-main">
-      <header data-theme="dark" className="bg-navy text-main">
-        <div className="wrap flex h-18 items-center justify-between gap-4">
-          <img src={logo} alt="AAKDE" className="h-10 w-auto" />
-          <p className="font-display text-sm font-semibold">Admin · Questions</p>
-          <div className="flex items-center gap-5 text-sm">
-            <Link to="/admin" className="text-main/70 transition hover:text-main">Enquiries</Link>
-            <Link to="/" className="text-main/70 transition hover:text-main">Website</Link>
-            <button type="button" onClick={logout} className="text-main/70 transition hover:text-main">Log out</button>
-          </div>
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Question Bank</h1>
+          <p className="mt-1 text-soft">Create, edit, or remove questions, answers/explanations, and options.</p>
         </div>
-      </header>
+        <button type="button" onClick={startCreate} className={ghostBtn}>New question</button>
+      </div>
 
-      <main className="wrap py-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight">Question Bank</h1>
-            <p className="mt-1 text-soft">Create, edit, or remove questions, answers/explanations, and options.</p>
-          </div>
-          <button type="button" onClick={startCreate} className={ghostBtn}>New question</button>
-        </div>
+      {error && <p role="alert" className="mt-4 font-medium text-danger">{error}</p>}
+      {notice && <p role="status" className="mt-4 font-medium text-success">{notice}</p>}
 
-        {error && <p role="alert" className="mt-4 font-medium text-danger">{error}</p>}
-        {notice && <p role="status" className="mt-4 font-medium text-success">{notice}</p>}
+      <form onSubmit={handleSave} className={`mt-6 border ${DASH} grid gap-4 p-6`}>
+        <h2 className="font-display text-lg font-semibold">{form.id ? 'Edit Question' : 'Add Question'}</h2>
 
-        <form onSubmit={handleSave} className={`mt-6 border ${DASH} grid gap-4 p-6`}>
-          <h2 className="font-display text-lg font-semibold">{form.id ? 'Edit Question' : 'Add Question'}</h2>
-
-          <div className="grid gap-4 md:grid-cols-4">
-            <label className="grid gap-1 text-sm">
-              <span>Topic</span>
-              <select
-                value={form.topicId}
-                onChange={(e) => setForm({ ...form, topicId: e.target.value })}
-                className={`border ${DASH} bg-paper px-3 py-2`}
-              >
-                {topics.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            </label>
-
-            <label className="grid gap-1 text-sm">
-              <span>Type</span>
-              <select
-                value={form.type}
-                onChange={(e) => setForm({ ...form, type: e.target.value })}
-                className={`border ${DASH} bg-paper px-3 py-2`}
-              >
-                <option value="SINGLE_CHOICE">SINGLE_CHOICE</option>
-                <option value="MULTIPLE_CHOICE">MULTIPLE_CHOICE</option>
-                <option value="MCQ">MCQ (Single correct)</option>
-                <option value="MSQ">MSQ (Multiple correct)</option>
-                <option value="NUMERICAL">NUMERICAL</option>
-              </select>
-            </label>
-
-            <label className="grid gap-1 text-sm">
-              <span>Difficulty</span>
-              <select
-                value={form.difficulty}
-                onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
-                className={`border ${DASH} bg-paper px-3 py-2`}
-              >
-                <option value="EASY">EASY</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="HARD">HARD</option>
-              </select>
-            </label>
-
-            <label className="grid gap-1 text-sm">
-              <span>Status</span>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className={`border ${DASH} bg-paper px-3 py-2`}
-              >
-                <option value="PUBLISHED">PUBLISHED</option>
-                <option value="DRAFT">DRAFT</option>
-                <option value="ARCHIVED">ARCHIVED</option>
-              </select>
-            </label>
-          </div>
-
+        <div className="grid gap-4 md:grid-cols-4">
           <label className="grid gap-1 text-sm">
-            <span>Question Text</span>
-            <textarea
-              rows={3}
-              required
-              value={form.text}
-              onChange={(e) => setForm({ ...form, text: e.target.value })}
-              className={`border ${DASH} bg-paper p-3`}
-            />
+            <span>Topic</span>
+            <select
+              value={form.topicId}
+              onChange={(e) => setForm({ ...form, topicId: e.target.value })}
+              className={`border ${DASH} bg-paper px-3 py-2`}
+            >
+              {topics.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
           </label>
 
-          {isNumericType(form.type) ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="grid gap-1 text-sm">
-                <span>Correct Numeric Answer</span>
+          <label className="grid gap-1 text-sm">
+            <span>Type</span>
+            <select
+              value={form.type}
+              onChange={(e) => changeType(e.target.value)}
+              className={`border ${DASH} bg-paper px-3 py-2`}
+            >
+              <option value="MCQ">MCQ</option>
+              <option value="MSQ">MSQ</option>
+              <option value="NUMERICAL">NUMERICAL</option>
+            </select>
+          </label>
+
+          <label className="grid gap-1 text-sm">
+            <span>Difficulty</span>
+            <select
+              value={form.difficulty}
+              onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
+              className={`border ${DASH} bg-paper px-3 py-2`}
+            >
+              <option value="EASY">EASY</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HARD">HARD</option>
+            </select>
+          </label>
+
+          <label className="grid gap-1 text-sm">
+            <span>Status</span>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              className={`border ${DASH} bg-paper px-3 py-2`}
+            >
+              <option value="PUBLISHED">PUBLISHED</option>
+              <option value="DRAFT">DRAFT</option>
+              <option value="ARCHIVED">ARCHIVED</option>
+            </select>
+          </label>
+        </div>
+
+        <label className="grid gap-1 text-sm">
+          <span>Question Text</span>
+          <textarea
+            rows={3}
+            required
+            value={form.text}
+            onChange={(e) => setForm({ ...form, text: e.target.value })}
+            className={`border ${DASH} bg-paper p-3`}
+          />
+        </label>
+
+        {isNumericType(form.type) ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              <span>Correct Numeric Answer</span>
+              <input
+                type="number"
+                step="any"
+                required
+                value={form.numericAnswer}
+                onChange={(e) => setForm({ ...form, numericAnswer: e.target.value })}
+                className={`border ${DASH} bg-paper px-3 py-2`}
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span>Tolerance (+/-)</span>
+              <input
+                type="number"
+                step="any"
+                value={form.numericTolerance}
+                onChange={(e) => setForm({ ...form, numericTolerance: e.target.value })}
+                className={`border ${DASH} bg-paper px-3 py-2`}
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="grid gap-2">
+            <span className="text-sm font-medium">Options (check correct answer)</span>
+            {form.options.map((opt, idx) => (
+              <div key={idx} className="flex items-center gap-3">
                 <input
-                  type="number"
-                  step="any"
-                  required
-                  value={form.numericAnswer}
-                  onChange={(e) => setForm({ ...form, numericAnswer: e.target.value })}
-                  className={`border ${DASH} bg-paper px-3 py-2`}
+                  type={isMultiType(form.type) ? 'checkbox' : 'radio'}
+                  name="correctOption"
+                  checked={Boolean(opt.isCorrect)}
+                  onChange={() => toggleCorrect(idx)}
                 />
-              </label>
-              <label className="grid gap-1 text-sm">
-                <span>Tolerance (+/-)</span>
                 <input
-                  type="number"
-                  step="any"
-                  value={form.numericTolerance}
-                  onChange={(e) => setForm({ ...form, numericTolerance: e.target.value })}
-                  className={`border ${DASH} bg-paper px-3 py-2`}
-                />
-              </label>
-            </div>
-          ) : (
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">Options (check correct answer)</span>
-              {form.options.map((opt, idx) => (
-                <div key={idx} className="flex items-center gap-3">
-                  <input
-                    type={isMultiType(form.type) ? 'checkbox' : 'radio'}
-                    name="correctOption"
-                    checked={Boolean(opt.isCorrect)}
-                    onChange={() => toggleCorrect(idx)}
-                  />
-                  <input
-                    type="text"
-                    placeholder={`Option ${idx + 1}`}
-                    value={opt.text}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        options: prev.options.map((o, i) => (i === idx ? { ...o, text: e.target.value } : o)),
-                      }))
-                    }
-                    className={`flex-1 border ${DASH} bg-paper px-3 py-2 text-sm`}
-                  />
-                  {form.options.length > 2 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          options: prev.options.filter((_, i) => i !== idx),
-                        }))
-                      }
-                      className={ghostBtn}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              ))}
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
+                  type="text"
+                  placeholder={`Option ${idx + 1}`}
+                  value={opt.text}
+                  onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
-                      options: [...prev.options, { text: '', isCorrect: false }],
+                      options: prev.options.map((o, i) => (i === idx ? { ...o, text: e.target.value } : o)),
                     }))
                   }
-                  className={ghostBtn}
-                >
-                  + Add option
-                </button>
+                  className={`flex-1 border ${DASH} bg-paper px-3 py-2 text-sm`}
+                />
+                {form.options.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        options: prev.options.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    className={ghostBtn}
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
-            </div>
-          )}
-
-          <label className="grid gap-1 text-sm">
-            <span>Answer Explanation / Solution (optional)</span>
-            <textarea
-              rows={2}
-              value={form.explanation}
-              onChange={(e) => setForm({ ...form, explanation: e.target.value })}
-              className={`border ${DASH} bg-paper p-3`}
-            />
-          </label>
-
-          <div className="flex gap-3">
-            <button type="submit" disabled={saving} className="btn btn-primary px-5 py-2 text-sm">
-              {saving ? 'Saving…' : form.id ? 'Update Question' : 'Create Question'}
-            </button>
-            {form.id && (
-              <button type="button" onClick={startCreate} className={ghostBtn}>Cancel Edit</button>
-            )}
-          </div>
-        </form>
-
-        <div className="mt-8 flex flex-wrap gap-3">
-          <input
-            type="search"
-            placeholder="Search question text or topic…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
-          />
-          <select
-            value={topicFilter}
-            onChange={(e) => setTopicFilter(e.target.value)}
-            className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
-          >
-            <option value="">All topics</option>
-            {topics.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
             ))}
-          </select>
-          <button type="button" onClick={load} className={ghostBtn}>Filter</button>
-        </div>
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    options: [...prev.options, { text: '', isCorrect: false }],
+                  }))
+                }
+                className={ghostBtn}
+              >
+                + Add option
+              </button>
+            </div>
+          </div>
+        )}
 
-        <div ref={listRef} className="mt-6 grid gap-4">
-          {questions === null && <p className="text-soft">Loading questions…</p>}
-          {questions?.map((q) => (
-            <article key={q.id} className={`border ${DASH} p-5`}>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase">
-                <span>{q.topicName} · {q.type} · {q.difficulty}</span>
-                <span>{q.status}</span>
-              </div>
-              <p className="mt-2 font-medium">
-                <MathLineText text={q.text} />
-              </p>
-              {isNumericType(q.type) ? (
-                <p className="mt-2 text-sm text-soft">
-                  Answer: <strong>{q.numericAnswer}</strong> (±{q.numericTolerance ?? 0})
-                </p>
-              ) : (
-                <ul className="mt-2 grid gap-1 text-sm">
-                  {(q.options ?? []).map((o) => (
-                    <li key={o.id} className={o.isCorrect ? 'font-semibold text-success' : 'text-soft'}>
-                      {o.isCorrect ? '✓ ' : '• '}
-                      <MathLineText text={o.text} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {q.explanation && (
-                <p className="mt-2 text-sm text-soft">
-                  Explanation: <MathLineText text={q.explanation} />
-                </p>
-              )}
-              <div className="mt-4 flex gap-3">
-                <button type="button" onClick={() => startEdit(q)} className={ghostBtn}>Edit</button>
-                <button type="button" onClick={() => handleDelete(q.id)} className={ghostBtn}>Delete</button>
-              </div>
-            </article>
-          ))}
+        <label className="grid gap-1 text-sm">
+          <span>Answer Explanation / Solution (optional)</span>
+          <textarea
+            rows={2}
+            value={form.explanation}
+            onChange={(e) => setForm({ ...form, explanation: e.target.value })}
+            className={`border ${DASH} bg-paper p-3`}
+          />
+        </label>
+
+        <div className="flex gap-3">
+          <button type="submit" disabled={saving} className="btn btn-primary px-5 py-2 text-sm">
+            {saving ? 'Saving…' : form.id ? 'Update Question' : 'Create Question'}
+          </button>
+          {form.id && (
+            <button type="button" onClick={startCreate} className={ghostBtn}>Cancel Edit</button>
+          )}
         </div>
-      </main>
-    </div>
+      </form>
+
+      <div className="mt-8 flex flex-wrap gap-3">
+        <input
+          type="search"
+          placeholder="Search question text or topic…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
+        />
+        <select
+          value={topicFilter}
+          onChange={(e) => setTopicFilter(e.target.value)}
+          className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
+        >
+          <option value="">All topics</option>
+          {topics.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+        <button type="button" onClick={load} className={ghostBtn}>Filter</button>
+      </div>
+
+      <div ref={listRef} className="mt-6 grid gap-4">
+        {questions === null && <p className="text-soft">Loading questions…</p>}
+        {questions?.map((q) => (
+          <article key={q.id} className={`border ${DASH} p-5`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase">
+              <span>{q.topicName} · {q.type} · {q.difficulty}</span>
+              <span>{q.status}</span>
+            </div>
+            <p className="mt-2 font-medium">
+              <MathLineText text={q.text} />
+            </p>
+            {isNumericType(q.type) ? (
+              <p className="mt-2 text-sm text-soft">
+                Answer: <strong>{q.numericAnswer}</strong> (±{q.numericTolerance ?? 0})
+              </p>
+            ) : (
+              <ul className="mt-2 grid gap-1 text-sm">
+                {(q.options ?? []).map((o) => (
+                  <li key={o.id} className={o.isCorrect ? 'font-semibold text-success' : 'text-soft'}>
+                    {o.isCorrect ? '✓ ' : '• '}
+                    <MathLineText text={o.text} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {q.explanation && (
+              <p className="mt-2 text-sm text-soft">
+                Explanation: <MathLineText text={q.explanation} />
+              </p>
+            )}
+            <div className="mt-4 flex gap-3">
+              <button type="button" onClick={() => startEdit(q)} className={ghostBtn}>Edit</button>
+              <button type="button" onClick={() => handleDelete(q.id)} className={ghostBtn}>Delete</button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </>
   )
 }

@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { signIn } from '../lib/access'
 
 const empty = { email: '', password: '' }
+const isStaffRole = (role) => role === 'ADMIN' || role === 'STAFF'
 
 function validate(f) {
   const e = {}
@@ -19,13 +20,14 @@ export default function Login() {
   const { state } = useLocation()
 
   const { submit, props, loading, formError } = useForm(empty, validate, async (f) => {
-    const { user } = await api('/auth/login', {
-      method: 'POST',
-      body: { email: f.email, password: f.password },
-    })
-    signIn(user)
-    navigate(state?.from ?? '/', { replace: true })
+  const { user } = await api('/auth/login', {
+    method: 'POST',
+    body: { email: f.email, password: f.password },
   })
+  signIn(user)
+  const isStaff = ['ADMIN', 'STAFF'].includes(user.role)
+  navigate(state?.from ?? (isStaff ? '/admin' : '/'), { replace: true })
+})
 
   return (
     <AuthLayout

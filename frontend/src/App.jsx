@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ScrollToTop from './components/ScrollToTop'
 import Home from './pages/Home'
@@ -13,8 +13,11 @@ import Sahyog from './pages/services/Sahyog'
 import { api } from './lib/api'
 import { signIn, signOut, markAuthReady } from './lib/access'
 import Profile from './pages/Profile' 
-import AdminEnquiries from './pages/admin/AdminEnquiries'
-import AdminQuestions from './pages/admin/AdminQuestions'
+import RequireStaff from './components/admin/RequireStaff'
+
+const AdminEnquiries = lazy(() => import('./pages/admin/AdminEnquiries'))
+const AdminQuestions = lazy(() => import('./pages/admin/AdminQuestions'))
+
 
 export default function App() {
   // On page load, ask the server who is signed in, so the browser never
@@ -29,6 +32,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <Suspense fallback={<p role="status" className="p-10 text-soft">Loading…</p>}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
@@ -40,10 +44,15 @@ export default function App() {
         <Route path="/services/paramarsh" element={<Paramarsh />} />
         <Route path="/services/sahyog" element={<Sahyog />} />
         <Route path="/sarav/test/:id" element={<TestPage />} />
-        <Route path="/admin" element={<AdminEnquiries />} />
-        <Route path="/admin/questions" element={<AdminQuestions />} />
+        <Route path="/admin" element={<RequireStaff />}>
+        <Route index element={<Navigate to="enquiries" replace />} />
+        <Route path="enquiries" element={<AdminEnquiries />} />
+        <Route path="questions" element={<AdminQuestions />} />
+        <Route path="*" element={<Navigate to="enquiries" replace />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </>
   )
 }

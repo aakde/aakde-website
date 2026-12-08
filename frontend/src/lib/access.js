@@ -1,6 +1,7 @@
 const USER = 'aakde.user'
 const USED = 'aakde.freeDemos.v1'
 const EVENT = 'aakde:auth'
+const ADMIN_PATH = 'aakde.lastAdminPath'
 
 const read = (key, fallback) => {
   try {
@@ -25,6 +26,7 @@ export const signIn = (user = {}) => {
 }
 export const signOut = () => {
   localStorage.removeItem(USER)
+  try { sessionStorage.removeItem(ADMIN_PATH) } catch {}
   notify()
 }
 
@@ -47,3 +49,11 @@ export function markFreeDemoUsed(examId) {
 }
 
 export const canTakeDemo = (examId) => isLoggedIn() || !hasUsedFreeDemo(examId)
+
+export const rememberAdminPath = (path) => {
+  try { sessionStorage.setItem(ADMIN_PATH, path) } catch {}
+}
+
+export const lastAdminPath = () => {
+  try { return sessionStorage.getItem(ADMIN_PATH) || '/admin' } catch { return '/admin' }
+}

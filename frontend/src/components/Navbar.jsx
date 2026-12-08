@@ -5,6 +5,8 @@ import { navLinks, services } from '../data'
 import useDock from '../hooks/useDock'
 import logo from '../assets/aakde_logo.png'
 import AccountMenu from './AccountMenu'
+import useAuth from '../hooks/useAuth'
+import { lastAdminPath } from '../lib/access'
 
 function useActiveSection(ids) {
   const [active, setActive] = useState(ids[0])
@@ -93,6 +95,8 @@ export default function Navbar() {
   const navRef = useRef(null)
   const { pathname } = useLocation()
   useDock(navRef) // dock-style magnification on hover (desktop)
+  const { user } = useAuth()
+  const isStaff = ['ADMIN', 'STAFF'].includes(user?.role)
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-base/85 backdrop-blur-md">
@@ -136,6 +140,15 @@ export default function Navbar() {
                 </Item>
               )
             })}
+            {isStaff && (
+              <Link
+                to={lastAdminPath()}
+                onClick={() => setOpen(false)}
+                className={`${linkBase} ${off} font-medium`}
+              >
+                Admin
+              </Link>
+            )}
           </nav>
 
           <AccountMenu />

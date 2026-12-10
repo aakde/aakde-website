@@ -3,11 +3,13 @@ import { api } from '../../lib/api'
 import useAuth from '../../hooks/useAuth'
 import { DASH } from '../../components/ui'
 
+const PAGE_SIZE = 15
+
 const EMPTY_FORM = {
   id: null,
   text: '',
   topicId: '',
-  type: 'MCQ',
+  type: 'SINGLE_CHOICE',
   difficulty: 'MEDIUM',
   status: 'PUBLISHED',
   explanation: '',
@@ -22,26 +24,23 @@ const EMPTY_FORM = {
 }
 
 const ghostBtn = 'btn border border-main/30 px-4 py-2 text-sm text-main hover:bg-main/10'
-const isMultiType = (type) => type === 'MSQ'
+const isMultiType = (type) => type === 'MULTIPLE_SELECT' || type === 'MSQ'
 const isNumericType = (type) => type === 'NUMERICAL'
 
 function normalizeMathText(raw = '') {
   let s = String(raw)
 
-  // Unescape double-escaped delimiters and backslashes
   s = s.split('\\\\(').join('\\(')
   s = s.split('\\\\)').join('\\)')
   s = s.split('\\\\[').join('\\[')
   s = s.split('\\\\]').join('\\]')
   s = s.replace(/\\\\(?=[A-Za-z{}()[\]])/g, '\\')
 
-  // Repair mangled LaTeX commands from stripped control characters (\r, \n)
   s = s.replace(/\\?\s*ight\b/g, '\\right')
   s = s.replace(/(\s|\\)\beq\b/g, '$1\\neq')
   s = s.replace(/(\s|\\)\bho\b/g, '$1\\rho')
-  s = s.replace(/(\s|\\)\bforall\b/g, '$1\\forall')
+  s = s.replace(/(?<![\\A-Za-z])forall(?![A-Za-z])/g, '\\forall')
 
-  // Collapse newlines inside math blocks so LaTeX stays intact
   s = s.replace(/(\\\(|\\\[)([\s\S]*?)(\\\)|\\\])/g, (_, open, body, close) => {
     const cleanBody = body.replace(/[\r\n]+/g, ' ').trim()
     return `${open}${cleanBody}${close}`
@@ -78,18 +77,65 @@ function typesetElement(el) {
   }
 }
 
+function MathPreviewBox({ label, value, placeholder = 'Preview appears here…', minHeight = 'min-h-[42px]' }) {
+  const previewRef = useRef(null)
+  const trimmed = String(value ?? '').trim()
+
+  useEffect(() => {
+    const el = previewRef.current
+    if (!el || !trimmed) return
+
+    const timer = setTimeout(() => {
+      typesetElement(el)
+    }, 200)
+
+    return () => clearTimeout(timer)
+  }, [trimmed])
+
+  return (
+    <div className="grid gap-1 text-sm">
+      <span className="text-xs font-medium text-soft">{label}</span>
+      <div
+        ref={previewRef}
+        className={`flex items-center overflow-x-auto border ${DASH} bg-paper/60 px-3 py-2 text-sm ${minHeight}`}
+      >
+        {trimmed ? (
+          <div className="w-full leading-relaxed">
+            <MathLineText text={trimmed} />
+          </div>
+        ) : (
+          <span className="text-xs italic text-soft/70">{placeholder}</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function AdminQuestions() {
   const { logout } = useAuth()
 
   const [questions, setQuestions] = useState(null)
   const [topics, setTopics] = useState([])
+  const [totalQuestions, setTotalQuestions] = useState(0)
   const [search, setSearch] = useState('')
   const [topicFilter, setTopicFilter] = useState('')
+  const [page, setPage] = useState(1)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
   const listRef = useRef(null)
+  const listTopRef = useRef(null)
+  const formRef = useRef(null)
+  const reqSeqRef = useRef(0)
+  const searchRef = useRef(search)
+  const topicFilterRef = useRef(topicFilter)
+  const pageRef = useRef(page)
+
+  searchRef.current = search
+  topicFilterRef.current = topicFilter
+  pageRef.current = page
 
   const handleError = useCallback(
     (err) => {
@@ -99,30 +145,88 @@ export default function AdminQuestions() {
     [logout]
   )
 
-  const load = useCallback(async () => {
-    setError('')
-    try {
-      const params = new URLSearchParams()
-      if (search.trim()) params.set('q', search.trim())
-      if (topicFilter) params.set('topicId', topicFilter)
-      const qs = params.toString()
-      const data = await api(`/admin/questions${qs ? `?${qs}` : ''}`)
-      setQuestions(data.questions ?? [])
-      setTopics(data.topics ?? [])
-      setForm((prev) => (prev.topicId ? prev : { ...prev, topicId: data.topics?.[0]?.id || '' }))
-    } catch (err) {
-      handleError(err)
-      setQuestions((curr) => curr ?? [])
-    }
-  }, [handleError, search, topicFilter])
+  const fetchQuestions = useCallback(
+    async ({ nextPage = 1, qVal = searchRef.current, tVal = topicFilterRef.current } = {}) => {
+      const targetPage = Math.max(1, Number(nextPage) || 1)
+      const seq = ++reqSeqRef.current
+      setError('')
+
+      try {
+        const params = new URLSearchParams({
+          page: String(targetPage),
+          limit: String(PAGE_SIZE),
+        })
+        if (String(qVal ?? '').trim()) params.set('q', String(qVal).trim())
+        if (tVal) params.set('topicId', tVal)
+
+        const data = await api(`/admin/questions?${params.toString()}`)
+        if (seq !== reqSeqRef.current) return
+
+        const list = Array.isArray(data?.questions) ? data.questions : []
+        const rawTotal = data?.total
+        const parsedTotal =
+          rawTotal !== undefined && rawTotal !== null && rawTotal !== '' && !Number.isNaN(Number(rawTotal))
+            ? Number(rawTotal)
+            : list.length
+
+        const computedPages = Math.max(1, Math.ceil(parsedTotal / PAGE_SIZE))
+        const nextValidPage = Math.min(targetPage, computedPages)
+
+        setQuestions(list)
+        setTopics(Array.isArray(data?.topics) ? data.topics : [])
+        setTotalQuestions(parsedTotal)
+        if (pageRef.current !== nextValidPage) {
+          setPage(nextValidPage)
+        }
+        setForm((prev) => (prev.topicId ? prev : { ...prev, topicId: data?.topics?.[0]?.id || '' }))
+      } catch (err) {
+        if (seq !== reqSeqRef.current) return
+        handleError(err)
+        setQuestions((curr) => curr ?? [])
+      }
+    },
+    [handleError]
+  )
+
+  const fetchRef = useRef(fetchQuestions)
+  useEffect(() => {
+    fetchRef.current = fetchQuestions
+  })
 
   useEffect(() => {
-    load()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    fetchRef.current({ nextPage: 1, qVal: '', tVal: '' })
+    return () => {
+      reqSeqRef.current += 1
+    }
+  }, [])
+
+  const firstFilterRun = useRef(true)
+  useEffect(() => {
+    if (firstFilterRun.current) {
+      firstFilterRun.current = false
+      return
+    }
+    const timer = setTimeout(() => {
+      fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter })
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [search, topicFilter])
+
+  const totalPages = Math.max(1, Math.ceil(totalQuestions / PAGE_SIZE))
+  const visibleQuestions = questions ?? []
 
   useEffect(() => {
     typesetElement(listRef.current)
-  }, [questions])
+  }, [visibleQuestions])
+
+  const goToPage = (nextPage) => {
+    const targetPage = Math.max(1, Math.min(totalPages, nextPage))
+    setPage(targetPage)
+    fetchRef.current({ nextPage: targetPage, qVal: search, tVal: topicFilter })
+    requestAnimationFrame(() => {
+      listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
 
   const startCreate = () => {
     setNotice('')
@@ -135,28 +239,30 @@ export default function AdminQuestions() {
     setError('')
     setForm({
       id: q.id,
-      text: normalizeMathText(q.text ?? ''),
+      text: q.text ?? '',
       topicId: q.topicId ?? '',
-      type: q.type ?? 'MCQ',
+      type: q.type ?? 'SINGLE_CHOICE',
       difficulty: q.difficulty ?? 'MEDIUM',
       status: q.status ?? 'PUBLISHED',
-      explanation: normalizeMathText(q.explanation ?? ''),
-      numericAnswer: q.numericAnswer ?? '',
-      numericTolerance: q.numericTolerance ?? '0',
+      explanation: q.explanation ?? '',
+      numericAnswer: q.numericAnswer !== null && q.numericAnswer !== undefined ? String(q.numericAnswer) : '',
+      numericTolerance:
+        q.numericTolerance !== null && q.numericTolerance !== undefined ? String(q.numericTolerance) : '0',
       options:
         q.options?.length > 0
           ? q.options.map((o) => ({
               id: o.id,
-              text: normalizeMathText(o.text ?? ''),
+              text: o.text ?? '',
               isCorrect: Boolean(o.isCorrect),
             }))
           : EMPTY_FORM.options,
     })
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   const changeType = (nextType) => {
     setForm((prev) => {
-      if (nextType === 'MCQ') {
+      if (nextType === 'SINGLE_CHOICE' || nextType === 'MCQ') {
         const firstCorrect = prev.options.findIndex((o) => o.isCorrect)
         const activeIdx = firstCorrect >= 0 ? firstCorrect : 0
         return {
@@ -185,34 +291,54 @@ export default function AdminQuestions() {
     setError('')
     setNotice('')
     try {
+      const cleanedOptions = form.options
+        .map((o, idx) => ({
+          ...(o.id ? { id: o.id } : {}),
+          text: String(o.text ?? '').trim(),
+          isCorrect: Boolean(o.isCorrect),
+          position: idx + 1,
+        }))
+        .filter((o) => o.text.length > 0)
+
+      if (!isNumericType(form.type)) {
+        if (cleanedOptions.length < 2) {
+          setError('Please enter at least 2 non-empty options.')
+          setSaving(false)
+          return
+        }
+        if (!cleanedOptions.some((o) => o.isCorrect)) {
+          setError('Please mark at least one option as the correct answer.')
+          setSaving(false)
+          return
+        }
+      }
+
       const payload = {
-        text: form.text,
+        text: String(form.text ?? '').trim(),
         topicId: form.topicId,
         type: form.type,
         difficulty: form.difficulty,
         status: form.status,
-        explanation: form.explanation,
+        explanation: String(form.explanation ?? '').trim(),
         ...(isNumericType(form.type)
-          ? { numericAnswer: form.numericAnswer, numericTolerance: form.numericTolerance }
-          : {
-              options: form.options.map((o, idx) => ({
-                ...(o.id ? { id: o.id } : {}),
-                text: o.text,
-                isCorrect: Boolean(o.isCorrect),
-                position: idx + 1,
-              })),
-            }),
+          ? {
+              numericAnswer: form.numericAnswer === '' ? null : Number(form.numericAnswer),
+              numericTolerance: form.numericTolerance === '' ? 0 : Number(form.numericTolerance),
+            }
+          : { options: cleanedOptions }),
       }
 
       if (form.id) {
         await api(`/admin/questions/${form.id}`, { method: 'PATCH', body: payload })
         setNotice('Question updated.')
+        await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter })
       } else {
         await api('/admin/questions', { method: 'POST', body: payload })
         setNotice('Question created.')
         setForm({ ...EMPTY_FORM, topicId: form.topicId })
+        setPage(1)
+        await fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter })
       }
-      await load()
     } catch (err) {
       handleError(err)
     } finally {
@@ -225,9 +351,13 @@ export default function AdminQuestions() {
     setNotice('')
     try {
       const res = await api(`/admin/questions/${id}`, { method: 'DELETE' })
-      setNotice(res.archived ? 'Question archived (used in past attempts).' : 'Question deleted.')
+      setNotice(
+        res.retired || res.archived
+          ? 'Question retired (used in past attempts).'
+          : 'Question deleted.'
+      )
       if (form.id === id) startCreate()
-      await load()
+      await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter })
     } catch (err) {
       handleError(err)
     }
@@ -246,7 +376,7 @@ export default function AdminQuestions() {
       {error && <p role="alert" className="mt-4 font-medium text-danger">{error}</p>}
       {notice && <p role="status" className="mt-4 font-medium text-success">{notice}</p>}
 
-      <form onSubmit={handleSave} className={`mt-6 border ${DASH} grid gap-4 p-6`}>
+      <form ref={formRef} onSubmit={handleSave} className={`mt-6 border ${DASH} grid gap-5 p-6`}>
         <h2 className="font-display text-lg font-semibold">{form.id ? 'Edit Question' : 'Add Question'}</h2>
 
         <div className="grid gap-4 md:grid-cols-4">
@@ -270,8 +400,8 @@ export default function AdminQuestions() {
               onChange={(e) => changeType(e.target.value)}
               className={`border ${DASH} bg-paper px-3 py-2`}
             >
-              <option value="MCQ">MCQ</option>
-              <option value="MSQ">MSQ</option>
+              <option value="SINGLE_CHOICE">MCQ (Single Choice)</option>
+              <option value="MULTIPLE_SELECT">MSQ (Multiple Select)</option>
               <option value="NUMERICAL">NUMERICAL</option>
             </select>
           </label>
@@ -298,21 +428,31 @@ export default function AdminQuestions() {
             >
               <option value="PUBLISHED">PUBLISHED</option>
               <option value="DRAFT">DRAFT</option>
-              <option value="ARCHIVED">ARCHIVED</option>
+              <option value="RETIRED">RETIRED</option>
             </select>
           </label>
         </div>
 
-        <label className="grid gap-1 text-sm">
-          <span>Question Text</span>
-          <textarea
-            rows={3}
-            required
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="grid gap-1 text-sm">
+            <span>Question Text (use \(...\) or $$...$$ for LaTeX)</span>
+            <textarea
+              rows={4}
+              required
+              value={form.text}
+              onChange={(e) => setForm({ ...form, text: e.target.value })}
+              placeholder="e.g. Find the value of $$\int_0^1 x^2\,dx$$"
+              className={`border ${DASH} bg-paper p-3 font-mono text-sm`}
+            />
+          </label>
+
+          <MathPreviewBox
+            label="LaTeX Formatted Question"
             value={form.text}
-            onChange={(e) => setForm({ ...form, text: e.target.value })}
-            className={`border ${DASH} bg-paper p-3`}
+            placeholder="Formatted question preview will appear here…"
+            minHeight="min-h-[106px]"
           />
-        </label>
+        </div>
 
         {isNumericType(form.type) ? (
           <div className="grid gap-4 md:grid-cols-2">
@@ -339,42 +479,53 @@ export default function AdminQuestions() {
             </label>
           </div>
         ) : (
-          <div className="grid gap-2">
+          <div className="grid gap-3">
             <span className="text-sm font-medium">Options (check correct answer)</span>
             {form.options.map((opt, idx) => (
-              <div key={idx} className="flex items-center gap-3">
-                <input
-                  type={isMultiType(form.type) ? 'checkbox' : 'radio'}
-                  name="correctOption"
-                  checked={Boolean(opt.isCorrect)}
-                  onChange={() => toggleCorrect(idx)}
-                />
-                <input
-                  type="text"
-                  placeholder={`Option ${idx + 1}`}
+              <div key={idx} className="grid items-start gap-3 md:grid-cols-2">
+                <div className="grid gap-1">
+                  <span className="text-xs text-soft">Option {idx + 1}</span>
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type={isMultiType(form.type) ? 'checkbox' : 'radio'}
+                      name="correctOption"
+                      checked={Boolean(opt.isCorrect)}
+                      onChange={() => toggleCorrect(idx)}
+                    />
+                    <input
+                      type="text"
+                      placeholder={`Option ${idx + 1}`}
+                      value={opt.text}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          options: prev.options.map((o, i) => (i === idx ? { ...o, text: e.target.value } : o)),
+                        }))
+                      }
+                      className={`flex-1 border ${DASH} bg-paper px-3 py-2 font-mono text-sm`}
+                    />
+                    {form.options.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            options: prev.options.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className={ghostBtn}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <MathPreviewBox
+                  label={`LaTeX Formatted Option ${idx + 1}`}
                   value={opt.text}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      options: prev.options.map((o, i) => (i === idx ? { ...o, text: e.target.value } : o)),
-                    }))
-                  }
-                  className={`flex-1 border ${DASH} bg-paper px-3 py-2 text-sm`}
+                  placeholder={`Option ${idx + 1} preview…`}
                 />
-                {form.options.length > 2 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        options: prev.options.filter((_, i) => i !== idx),
-                      }))
-                    }
-                    className={ghostBtn}
-                  >
-                    Remove
-                  </button>
-                )}
               </div>
             ))}
             <div>
@@ -394,15 +545,25 @@ export default function AdminQuestions() {
           </div>
         )}
 
-        <label className="grid gap-1 text-sm">
-          <span>Answer Explanation / Solution (optional)</span>
-          <textarea
-            rows={2}
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="grid gap-1 text-sm">
+            <span>Answer Explanation / Solution (optional)</span>
+            <textarea
+              rows={3}
+              value={form.explanation}
+              onChange={(e) => setForm({ ...form, explanation: e.target.value })}
+              placeholder="Step-by-step solution with LaTeX…"
+              className={`border ${DASH} bg-paper p-3 font-mono text-sm`}
+            />
+          </label>
+
+          <MathPreviewBox
+            label="LaTeX Formatted Explanation"
             value={form.explanation}
-            onChange={(e) => setForm({ ...form, explanation: e.target.value })}
-            className={`border ${DASH} bg-paper p-3`}
+            placeholder="Formatted solution preview will appear here…"
+            minHeight="min-h-[82px]"
           />
-        </label>
+        </div>
 
         <div className="flex gap-3">
           <button type="submit" disabled={saving} className="btn btn-primary px-5 py-2 text-sm">
@@ -414,30 +575,60 @@ export default function AdminQuestions() {
         </div>
       </form>
 
-      <div className="mt-8 flex flex-wrap gap-3">
-        <input
-          type="search"
-          placeholder="Search question text or topic…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
-        />
-        <select
-          value={topicFilter}
-          onChange={(e) => setTopicFilter(e.target.value)}
-          className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
-        >
-          <option value="">All topics</option>
-          {topics.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </select>
-        <button type="button" onClick={load} className={ghostBtn}>Filter</button>
+      <div ref={listTopRef} className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            placeholder="Search question text or topic…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={`w-60 border ${DASH} bg-paper px-3 py-2 text-sm`}
+          />
+          <select
+            value={topicFilter}
+            onChange={(e) => setTopicFilter(e.target.value)}
+            className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
+          >
+            <option value="">All topics</option>
+            {topics.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              setPage(1)
+              fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter })
+            }}
+            className={ghostBtn}
+          >
+            Filter
+          </button>
+          {(search || topicFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('')
+                setTopicFilter('')
+                setPage(1)
+                fetchRef.current({ nextPage: 1, qVal: '', tVal: '' })
+              }}
+              className={ghostBtn}
+            >
+              Reset
+            </button>
+          )}
+        </div>
+        {questions !== null && (
+          <p className="text-sm text-soft">
+            Showing {visibleQuestions.length} of {totalQuestions} questions
+          </p>
+        )}
       </div>
 
       <div ref={listRef} className="mt-6 grid gap-4">
         {questions === null && <p className="text-soft">Loading questions…</p>}
-        {questions?.map((q) => (
+        {visibleQuestions.map((q) => (
           <article key={q.id} className={`border ${DASH} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase">
               <span>{q.topicName} · {q.type} · {q.difficulty}</span>
@@ -472,6 +663,30 @@ export default function AdminQuestions() {
           </article>
         ))}
       </div>
+
+      {totalPages > 1 && (
+        <div className="mt-6 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => goToPage(page - 1)}
+            className={ghostBtn}
+          >
+            Previous page
+          </button>
+          <span className="text-sm text-soft">
+            Page {page} of {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => goToPage(page + 1)}
+            className={ghostBtn}
+          >
+            Next page
+          </button>
+        </div>
+      )}
     </>
   )
 }

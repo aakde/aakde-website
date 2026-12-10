@@ -3,7 +3,7 @@ import { exams } from '../data/exams'
 import { Legend } from './status'
 
 function fmt(n) {
-  const abs = Math.abs(n)
+  const abs = Math.abs(Number(n) || 0)
   const thirds = Math.round(abs * 3)
   if (Math.abs(abs * 3 - thirds) < 1e-6 && thirds % 3 !== 0) return `${thirds}/3`
   return String(Math.round(abs * 100) / 100)
@@ -14,29 +14,48 @@ function parseQuestionCountFromInstructions(instructions = '') {
   return match ? Number(match[1]) : 0
 }
 
-export default function Instructions({ test, onStart }) {
-  const { questions = [], duration } = test
-  const totalQuestions =
-    test.questionCount ??
-    test.totalQuestions ??
-    (questions.length > 0 ? questions.length : parseQuestionCountFromInstructions(test.instructions))
+function formatMarkSummary(summary, questions, test) {
+  if (summary?.marksList?.length) {
+    const positiveText = summary.marksList.map((m) => `+${fmt(m)}`).join(' / ')
+    const nonZeroNegs = summary.negativeMarksList.filter((neg) => Number(neg) > 0)
+    const negativeText =
+      nonZeroNegs.length > 0
+        ? nonZeroNegs.map((neg) => `−${fmt(neg)}`).join(' / ')
+        : 'No penalty'
+    return { positiveText, negativeText }
+  }
 
   const firstQ = questions[0]
   const bpMarks = test.blueprint?.marks ?? test.blueprint
-  const resolvedMarks = test.marks ?? {
-    correct: Number(firstQ?.marks ?? test.correctMarks ?? bpMarks?.correct ?? 1),
-    wrong: Math.abs(
-      Number(firstQ?.negativeMarks ?? test.wrongMarks ?? test.negativeMarking ?? bpMarks?.wrong ?? 0)
-    ),
-  }
+  const correct = Number(firstQ?.marks ?? test.correctMarks ?? bpMarks?.correct ?? 1)
+  const wrong = Math.abs(
+    Number(firstQ?.negativeMarks ?? test.wrongMarks ?? test.negativeMarking ?? bpMarks?.wrong ?? 0)
+  )
 
+  return {
+    positiveText: `+${fmt(correct)}`,
+    negativeText: wrong > 0 ? `−${fmt(wrong)}` : 'No penalty',
+  }
+}
+
+export default function Instructions({ test, onStart }) {
+  const { questions = [], duration, blueprintSummary } = test
+
+  const totalQuestions =
+    test.questionCount ??
+    blueprintSummary?.totalQuestions ??
+    test.totalQuestions ??
+    (questions.length > 0 ? questions.length : parseQuestionCountFromInstructions(test.instructions))
+
+  const { positiveText, negativeText } = formatMarkSummary(blueprintSummary, questions, test)
   const examName = exams.find((e) => e.id === test.exam)?.name ?? test.exam ?? ''
+
   const facts = [
     ['Questions', totalQuestions],
     ['Duration', `${duration} minutes`],
-    ['Correct', `+${fmt(resolvedMarks.correct)}`],
-    ['Wrong', resolvedMarks.wrong > 0 ? `−${fmt(resolvedMarks.wrong)}` : 'No penalty'],
-    ['Not attempted', '0'],
+    ...(blueprintSummary?.maxScore != null ? [['Max marks', blueprintSummary.maxScore]] : []),
+    ['Correct', positiveText],
+    ['Wrong', negativeText],
   ]
 
   return (
@@ -56,6 +75,23 @@ export default function Instructions({ test, onStart }) {
           </div>
         ))}
       </dl>
+
+      {Array.isArray(blueprintSummary?.buckets) && blueprintSummary.buckets.length > 0 && (
+        <section>
+          <h2 className="mb-4 text-xl font-semibold">Section blueprint</h2>
+          <ul className="divide-y divide-subtle border-y border-subtle text-sm">
+            {blueprintSummary.buckets.map((bucket, idx) => (
+              <li key={`${bucket.label}-${idx}`} className="flex items-center justify-between gap-4 py-2.5">
+                <span className="text-bright">{bucket.label}</span>
+                <span className="shrink-0 text-soft">
+                  {bucket.count} Qs · +{fmt(bucket.marks)}
+                  {bucket.negativeMarks > 0 ? ` / −${fmt(bucket.negativeMarks)}` : ' / 0'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-4 text-xl font-semibold">Before you begin</h2>

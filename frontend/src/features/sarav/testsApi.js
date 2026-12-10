@@ -18,6 +18,7 @@ export async function getTest(id) {
       if (
         data?.questions?.length ||
         data?.hasBlueprint ||
+        data?.blueprintSummary ||
         data?.access === 'PAID' ||
         /-full-/.test(testId)
       ) {

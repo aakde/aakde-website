@@ -10,7 +10,12 @@ import { canTakeDemo, isLoggedIn, markFreeDemoUsed } from '../../../lib/access'
 import logo from '../../../assets/aakde_logo.png'
 
 function isDynamicBlueprintTest(t) {
-  return Boolean(t?.hasBlueprint || t?.access === 'PAID' || /-full-/.test(String(t?.id ?? '')))
+  return Boolean(
+    t?.hasBlueprint ||
+      t?.blueprintSummary ||
+      t?.access === 'PAID' ||
+      /-full-/.test(String(t?.id ?? ''))
+  )
 }
 
 /* One page, three steps: instructions -> test -> result */
@@ -38,7 +43,9 @@ export default function TestPage() {
       const valid = t && (t.questions?.length || isDynamicBlueprintTest(t))
       setBase(valid ? t : null)
     })
-    return () => { live = false }
+    return () => {
+      live = false
+    }
   }, [id])
 
   // The version of the test the student chose (questions and time come from the URL)

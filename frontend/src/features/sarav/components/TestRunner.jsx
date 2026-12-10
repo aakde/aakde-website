@@ -11,16 +11,19 @@ function normalizeMathHtml(raw = '') {
   // 1. Unescape double-escaped delimiters and backslashes
   s = s.split('\\\\(').join('\\(')
   s = s.split('\\\\)').join('\\)')
-  s = s.split('\\\\').join('\\')
+  s = s.split('\\\\[').join('\\[')
+  s = s.split('\\\\]').join('\\]')
+  s = s.replace(/\\\\(?=[A-Za-z{}()[\]])/g, '\\')
 
   // 2. Repair mangled LaTeX commands from stripped control characters (\r, \n)
   s = s.replace(/\\?\s*ight\b/g, '\\right')
   s = s.replace(/(\s|\\)\beq\b/g, '$1\\neq')
   s = s.replace(/(\s|\\)\bho\b/g, '$1\\rho')
+  s = s.replace(/(?<![\\A-Za-z])forall(?![A-Za-z])/g, '\\forall')
 
   // 3. Collapse newlines/carriage returns inside math blocks so LaTeX stays intact
   s = s.replace(/(\\\(|\\\[)([\s\S]*?)(\\\)|\\\])/g, (_, open, body, close) => {
-    const cleanBody = body.replace(/[\r\n]+/g, ' ')
+    const cleanBody = body.replace(/[\r\n]+/g, ' ').trim()
     return `${open}${cleanBody}${close}`
   })
 
@@ -65,22 +68,28 @@ export default function TestRunner({ test, onSubmit }) {
   const [cur, setCur] = useState(0)
   const [left, setLeft] = useState(Math.round(duration * 60))
   const [confirming, setConfirming] = useState(false)
-  const [notice, setNotice] = useState(null) // { text, ok } feedback for Save / Mark on the last question
+  const [submitting, setSubmitting] = useState(false)
+  const [notice, setNotice] = useState(null)
 
-  const responsesRef = useRef(responses) // the timer needs the latest answers when it submits
+  const responsesRef = useRef(responses)
   responsesRef.current = responses
   const startRef = useRef(Date.now())
   const doneRef = useRef(false)
   const questionBoxRef = useRef(null)
 
-  const finish = () => {
+  const finish = async () => {
     if (doneRef.current) return
     doneRef.current = true
+    setSubmitting(true)
     const seconds = Math.min(Math.round(duration * 60), Math.round((Date.now() - startRef.current) / 1000))
-    onSubmit(responsesRef.current, seconds)
+    try {
+      await onSubmit(responsesRef.current, seconds)
+    } catch {
+      doneRef.current = false
+      setSubmitting(false)
+    }
   }
 
-  // Countdown from a fixed end time, so it stays correct even if the tab is throttled
   useEffect(() => {
     const end = startRef.current + duration * 60000
     const id = setInterval(() => {
@@ -91,7 +100,6 @@ export default function TestRunner({ test, onSubmit }) {
     return () => clearInterval(id)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Warn before the page is refreshed or closed
   useEffect(() => {
     const warn = (e) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
@@ -103,7 +111,6 @@ export default function TestRunner({ test, onSubmit }) {
   const isLast = cur === n - 1
   const options = Array.isArray(q?.options) ? q.options : []
 
-  // Clear only when switching questions; re-typeset without clearing on resize
   useEffect(() => {
     const el = questionBoxRef.current
     if (!el || !q) return
@@ -141,7 +148,6 @@ export default function TestRunner({ test, onSubmit }) {
     patch(questions[j].id, { visited: true })
   }
 
-  // On the last question there is no next one, so say what happened instead of doing nothing
   const saveNext = () => {
     patch(q.id, { marked: false })
     if (!isLast) return go(cur + 1)
@@ -151,6 +157,7 @@ export default function TestRunner({ test, onSubmit }) {
         : { text: 'Answer saved. Press Submit test when you are done.', ok: true }
     )
   }
+
   const markNext = () => {
     patch(q.id, { marked: true })
     if (!isLast) return go(cur + 1)
@@ -158,7 +165,10 @@ export default function TestRunner({ test, onSubmit }) {
   }
 
   const counts = Object.values(responses).reduce(
-    (c, x) => { c[statusOf(x)]++; return c },
+    (c, x) => {
+      c[statusOf(x)]++
+      return c
+    },
     { answered: 0, 'answered-marked': 0, marked: 0, 'not-answered': 0, 'not-visited': 0 }
   )
   const answeredTotal = counts.answered + counts['answered-marked']
@@ -185,18 +195,19 @@ export default function TestRunner({ test, onSubmit }) {
 
       <div className="mb-3 flex items-center justify-between border-b border-line bg-paper/90 py-2">
         <p className="text-sm font-medium text-soft">Question {cur + 1} of {n}</p>
-        <p role="timer" className={`font-display text-xl font-semibold tabular-nums md:text-2xl ${left <= 60 ? 'text-danger' : ''}`}>{fmt(left)}</p>
+        <p role="timer" className={`font-display text-xl font-semibold tabular-nums md:text-2xl ${left <= 60 ? 'text-danger' : ''}`}>
+          {fmt(left)}
+        </p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-        {/* Question + Options (no inner scroll) */}
         <div className="flex min-w-0 flex-col">
           <div ref={questionBoxRef} className={`question-content min-w-0 border ${DASH} p-4 md:p-5`}>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{q.topic}</p>
             <h2
               key={`${q.id}-text`}
               style={{ color: '#0f172a' }}
-              className="text-base font-semibold leading-snug md:text-lg"
+              className="text-sm font-semibold leading-relaxed sm:text-base"
             >
               <MathLineText text={q.text} />
             </h2>
@@ -223,13 +234,16 @@ export default function TestRunner({ test, onSubmit }) {
                       type="radio"
                       name={q.id}
                       checked={selected}
-                      onChange={() => { patch(q.id, { answer: i }); setNotice(null) }}
+                      onChange={() => {
+                        patch(q.id, { answer: i })
+                        setNotice(null)
+                      }}
                       className="mt-1 shrink-0 accent-primary"
                     />
                     <span
                       key={`${q.id}-opt-${i}`}
                       style={{ color: '#111827', opacity: 1, visibility: 'visible' }}
-                      className="inline-block text-xs font-medium leading-snug sm:text-sm"
+                      className="inline-block text-sm font-medium leading-relaxed sm:text-base"
                     >
                       <span style={{ color: '#374151' }} className="mr-1.5 font-semibold">
                         {String.fromCharCode(65 + i)}.
@@ -243,10 +257,26 @@ export default function TestRunner({ test, onSubmit }) {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
-            <button type="button" className={ghostBtn} onClick={() => go(cur - 1)} disabled={cur === 0}>Previous</button>
-            <button type="button" className={ghostBtn} onClick={() => { patch(q.id, { answer: null }); setNotice(null) }} disabled={r.answer == null}>Clear response</button>
-            <button type="button" className={ghostBtn} onClick={markNext}>{isLast ? 'Mark for Review' : <>Mark for Review &amp; Next</>}</button>
-            <button type="button" className="btn btn-primary" onClick={saveNext}>{isLast ? 'Save' : <>Save &amp; Next</>}</button>
+            <button type="button" className={ghostBtn} onClick={() => go(cur - 1)} disabled={cur === 0}>
+              Previous
+            </button>
+            <button
+              type="button"
+              className={ghostBtn}
+              onClick={() => {
+                patch(q.id, { answer: null })
+                setNotice(null)
+              }}
+              disabled={r.answer == null}
+            >
+              Clear response
+            </button>
+            <button type="button" className={ghostBtn} onClick={markNext}>
+              {isLast ? 'Mark for Review' : <>Mark for Review &amp; Next</>}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={saveNext}>
+              {isLast ? 'Save' : <>Save &amp; Next</>}
+            </button>
             {notice?.text && (
               <p role="status" aria-live="polite" className={`ml-1 text-xs font-medium md:text-sm ${notice.ok ? 'text-success' : 'text-soft'}`}>
                 {notice.text}
@@ -255,7 +285,6 @@ export default function TestRunner({ test, onSubmit }) {
           </div>
         </div>
 
-        {/* Palette */}
         <aside className={`flex flex-col justify-between border ${DASH} p-4 md:p-5`}>
           <div>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.15em]">Question palette</h3>
@@ -277,9 +306,13 @@ export default function TestRunner({ test, onSubmit }) {
                 )
               })}
             </div>
-            <div className={`mt-4 border-t ${DASH} pt-3`}><Legend /></div>
+            <div className={`mt-4 border-t ${DASH} pt-3`}>
+              <Legend />
+            </div>
           </div>
-          <button type="button" className="btn btn-primary mt-4 w-full" onClick={() => setConfirming(true)}>Submit test</button>
+          <button type="button" className="btn btn-primary mt-4 w-full" onClick={() => setConfirming(true)}>
+            Submit test
+          </button>
         </aside>
       </div>
 
@@ -289,14 +322,22 @@ export default function TestRunner({ test, onSubmit }) {
             <h2 className="text-2xl font-semibold">Submit test?</h2>
             <p className="mt-2 text-soft">You cannot change your answers after submitting.</p>
             <dl className={`mt-6 grid grid-cols-2 gap-y-3 border-y ${DASH} py-5 text-sm`}>
-              <dt className="text-soft">Answered</dt><dd className="text-right font-semibold">{answeredTotal}</dd>
-              <dt className="text-soft">Not answered</dt><dd className="text-right font-semibold">{counts['not-answered'] + counts.marked}</dd>
-              <dt className="text-soft">Not visited</dt><dd className="text-right font-semibold">{counts['not-visited']}</dd>
-              <dt className="text-soft">Marked for review</dt><dd className="text-right font-semibold">{counts.marked + counts['answered-marked']}</dd>
+              <dt className="text-soft">Answered</dt>
+              <dd className="text-right font-semibold">{answeredTotal}</dd>
+              <dt className="text-soft">Not answered</dt>
+              <dd className="text-right font-semibold">{counts['not-answered'] + counts.marked}</dd>
+              <dt className="text-soft">Not visited</dt>
+              <dd className="text-right font-semibold">{counts['not-visited']}</dd>
+              <dt className="text-soft">Marked for review</dt>
+              <dd className="text-right font-semibold">{counts.marked + counts['answered-marked']}</dd>
             </dl>
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className={ghostBtn} onClick={() => setConfirming(false)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={finish}>Submit now</button>
+              <button type="button" className={ghostBtn} disabled={submitting} onClick={() => setConfirming(false)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-primary" disabled={submitting} onClick={finish}>
+                {submitting ? 'Submitting…' : 'Submit now'}
+              </button>
             </div>
           </div>
         </div>

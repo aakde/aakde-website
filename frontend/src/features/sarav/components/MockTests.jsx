@@ -114,7 +114,7 @@ export default function MockTests() {
                   <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.15em] text-soft">Coming soon</span>
                 )}
 
-                {fullTest && (
+                {fullTest ? (
                   <Link
                     to={loggedIn ? `/sarav/test/${fullTest.id}` : '/login'}
                     state={loggedIn ? undefined : { from: `/sarav/test/${fullTest.id}`, reason: 'auth-required' }}
@@ -123,6 +123,13 @@ export default function MockTests() {
                   >
                     Full test
                   </Link>
+                ) : (
+                  <span
+                    aria-label={`Full practice test upcoming for ${e.name}`}
+                    className="inline-flex shrink-0 items-center justify-center rounded-full border border-main/20 px-4 py-2 text-xs font-medium text-soft"
+                  >
+                    Upcoming
+                  </span>
                 )}
               </div>
 

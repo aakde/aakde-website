@@ -7,11 +7,47 @@ import { utcText } from '../lib/time.js'
 const router = Router()
 const P = db.orm.public
 
-const ALLOWED_STATUS = new Set(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
-const ALLOWED_TYPES = new Set(['MCQ', 'MSQ', 'NUMERICAL'])
+const ALLOWED_STATUS = new Set(['DRAFT', 'REVIEWED', 'PUBLISHED', 'RETIRED'])
+const ALLOWED_TYPES = new Set(['SINGLE_CHOICE', 'MULTIPLE_SELECT', 'NUMERICAL'])
 const ALLOWED_DIFFICULTY = new Set(['EASY', 'MEDIUM', 'HARD'])
 
-function normalizeOptions(rawOptions = [], questionType = 'MCQ') {
+const TYPE_ALIASES = {
+  MCQ: 'SINGLE_CHOICE',
+  SINGLE: 'SINGLE_CHOICE',
+  SINGLE_CHOICE: 'SINGLE_CHOICE',
+  MSQ: 'MULTIPLE_SELECT',
+  MULTI_SELECT: 'MULTIPLE_SELECT',
+  MULTIPLE_SELECT: 'MULTIPLE_SELECT',
+  NAT: 'NUMERICAL',
+  NUMERIC: 'NUMERICAL',
+  NUMERICAL: 'NUMERICAL',
+}
+
+const STATUS_ALIASES = {
+  ARCHIVED: 'RETIRED',
+  DRAFT: 'DRAFT',
+  REVIEWED: 'REVIEWED',
+  PUBLISHED: 'PUBLISHED',
+  RETIRED: 'RETIRED',
+}
+
+function normalizeQuestionType(rawType, fallback = 'SINGLE_CHOICE') {
+  if (rawType === undefined || rawType === null || String(rawType).trim() === '') {
+    return fallback
+  }
+  const key = String(rawType).trim().toUpperCase()
+  return TYPE_ALIASES[key] ?? null
+}
+
+function normalizeQuestionStatus(rawStatus, fallback = 'PUBLISHED') {
+  if (rawStatus === undefined || rawStatus === null || String(rawStatus).trim() === '') {
+    return fallback
+  }
+  const key = String(rawStatus).trim().toUpperCase()
+  return STATUS_ALIASES[key] ?? null
+}
+
+function normalizeOptions(rawOptions = [], questionType = 'SINGLE_CHOICE') {
   if (questionType === 'NUMERICAL') return []
   if (!Array.isArray(rawOptions)) return []
   return rawOptions
@@ -24,7 +60,7 @@ function normalizeOptions(rawOptions = [], questionType = 'MCQ') {
     .filter((opt) => opt.text.length > 0)
 }
 
-function validateQuestionPayload(body, { partial = false } = {}) {
+function validateQuestionPayload(body, { partial = false, existing = null } = {}) {
   const errors = {}
   const data = {}
 
@@ -40,10 +76,15 @@ function validateQuestionPayload(body, { partial = false } = {}) {
     else data.topicId = topicId
   }
 
-  const nextType = body.type !== undefined ? String(body.type).toUpperCase() : 'MCQ'
+  const normalizedExistingType = normalizeQuestionType(existing?.type, 'SINGLE_CHOICE')
+  const nextType =
+    body.type !== undefined
+      ? normalizeQuestionType(body.type, null)
+      : normalizedExistingType
+
   if (!partial || body.type !== undefined) {
-    if (!ALLOWED_TYPES.has(nextType)) {
-      errors.type = 'Type must be MCQ, MSQ, or NUMERICAL.'
+    if (!nextType || !ALLOWED_TYPES.has(nextType)) {
+      errors.type = 'Type must be SINGLE_CHOICE, MULTIPLE_SELECT, or NUMERICAL.'
     } else {
       data.type = nextType
     }
@@ -59,9 +100,9 @@ function validateQuestionPayload(body, { partial = false } = {}) {
   }
 
   if (!partial || body.status !== undefined) {
-    const status = String(body.status ?? 'PUBLISHED').toUpperCase()
-    if (!ALLOWED_STATUS.has(status)) {
-      errors.status = 'Status must be DRAFT, PUBLISHED, or ARCHIVED.'
+    const status = normalizeQuestionStatus(body.status, partial ? null : 'PUBLISHED')
+    if (!status || !ALLOWED_STATUS.has(status)) {
+      errors.status = 'Status must be DRAFT, REVIEWED, PUBLISHED, or RETIRED.'
     } else {
       data.status = status
     }
@@ -74,30 +115,46 @@ function validateQuestionPayload(body, { partial = false } = {}) {
     data.explanation = null
   }
 
-  const effectiveType = data.type ?? nextType
+  const effectiveType = data.type ?? nextType ?? normalizedExistingType
   if (effectiveType === 'NUMERICAL') {
-    if (!partial || body.numericAnswer !== undefined) {
+    const hasNumericInput =
+      body.numericAnswer !== undefined &&
+      body.numericAnswer !== '' &&
+      body.numericAnswer !== null
+
+    if (!partial) {
       const num = Number(body.numericAnswer)
-      if (body.numericAnswer === '' || body.numericAnswer === null || body.numericAnswer === undefined || Number.isNaN(num)) {
+      if (!hasNumericInput || Number.isNaN(num)) {
         errors.numericAnswer = 'Numeric answer is required for NUMERICAL questions.'
       } else {
         data.numericAnswer = num
       }
+    } else if (body.numericAnswer !== undefined) {
+      const num = Number(body.numericAnswer)
+      if (body.numericAnswer === '' || body.numericAnswer === null || Number.isNaN(num)) {
+        errors.numericAnswer = 'Numeric answer must be a valid number.'
+      } else {
+        data.numericAnswer = num
+      }
+    } else if (
+      normalizedExistingType !== 'NUMERICAL' ||
+      existing?.numericAnswer === null ||
+      existing?.numericAnswer === undefined
+    ) {
+      errors.numericAnswer = 'Numeric answer is required when switching to NUMERICAL.'
     }
-    if (body.numericTolerance !== undefined && body.numericTolerance !== '') {
+
+    if (body.numericTolerance !== undefined && body.numericTolerance !== '' && body.numericTolerance !== null) {
       const tol = Number(body.numericTolerance)
       if (Number.isNaN(tol) || tol < 0) {
         errors.numericTolerance = 'Tolerance must be a non-negative number.'
       } else {
         data.numericTolerance = tol
       }
-    } else if (!partial) {
+    } else if (!partial || normalizedExistingType !== 'NUMERICAL') {
       data.numericTolerance = 0
     }
-    if (!partial) {
-      data.numericAnswer = data.numericAnswer ?? null
-    }
-  } else if (!partial) {
+  } else {
     data.numericAnswer = null
     data.numericTolerance = null
   }
@@ -106,11 +163,14 @@ function validateQuestionPayload(body, { partial = false } = {}) {
 }
 
 // GET /api/admin/questions -> list questions, topics, and options
+// GET /api/admin/questions?q=...&topicId=...&page=1&limit=15
 router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) => {
   try {
     const search = String(req.query.q ?? '').trim().toLowerCase()
     const topicId = String(req.query.topicId ?? '').trim()
-    const status = String(req.query.status ?? '').trim().toUpperCase()
+    const status = normalizeQuestionStatus(req.query.status, '')
+    const page = Math.max(1, Number.parseInt(req.query.page ?? '1', 10) || 1)
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit ?? '15', 10) || 15))
 
     const [questions, topics, options] = await Promise.all([
       P.Question.orderBy((q) => q.createdAt.desc()).all(),
@@ -126,27 +186,28 @@ router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) =
       optionsByQuestion.set(opt.questionId, list)
     }
 
-    const filtered = questions
-      .filter((q) => {
-        if (topicId && q.topicId !== topicId) return false
-        if (status && ALLOWED_STATUS.has(status) && q.status !== status) return false
-        if (search) {
-          const tName = topicMap.get(q.topicId)?.name?.toLowerCase() ?? ''
-          const qText = String(q.text ?? '').toLowerCase()
-          if (!qText.includes(search) && !tName.includes(search) && !q.id.toLowerCase().includes(search)) {
-            return false
-          }
+    const filteredAll = questions.filter((q) => {
+      if (topicId && q.topicId !== topicId) return false
+      if (status && ALLOWED_STATUS.has(status) && q.status !== status) return false
+      if (search) {
+        const tName = topicMap.get(q.topicId)?.name?.toLowerCase() ?? ''
+        const qText = String(q.text ?? '').toLowerCase()
+        if (!qText.includes(search) && !tName.includes(search) && !q.id.toLowerCase().includes(search)) {
+          return false
         }
-        return true
-      })
-      .slice(0, 200)
-      .map((q) => ({
-        ...q,
-        topicName: topicMap.get(q.topicId)?.name ?? q.topicId,
-        options: optionsByQuestion.get(q.id) ?? [],
-      }))
+      }
+      return true
+    })
 
-    res.json({ questions: filtered, topics })
+    const total = filteredAll.length
+    const start = (page - 1) * limit
+    const paged = filteredAll.slice(start, start + limit).map((q) => ({
+      ...q,
+      topicName: topicMap.get(q.topicId)?.name ?? q.topicId,
+      options: optionsByQuestion.get(q.id) ?? [],
+    }))
+
+    res.json({ questions: paged, topics, total, page, limit })
   } catch (err) {
     console.error('GET /api/admin/questions error:', err)
     res.status(500).json({ error: 'Failed to load questions' })
@@ -160,7 +221,7 @@ router.post('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) 
     const { data, errors } = validateQuestionPayload(body, { partial: false })
     const options = normalizeOptions(body.options, data.type)
 
-    if (data.type !== 'NUMERICAL') {
+    if (data.type && data.type !== 'NUMERICAL') {
       if (options.length < 2) {
         errors.options = 'Provide at least 2 non-empty options.'
       } else if (!options.some((o) => o.isCorrect)) {
@@ -169,12 +230,18 @@ router.post('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) 
     }
 
     if (Object.keys(errors).length) {
-      return res.status(400).json({ errors })
+      return res.status(400).json({
+        error: Object.values(errors).join(' '),
+        errors,
+      })
     }
 
     const topic = await P.Topic.where({ id: data.topicId }).first()
     if (!topic) {
-      return res.status(400).json({ errors: { topicId: 'Selected topic does not exist.' } })
+      return res.status(400).json({
+        error: 'Selected topic does not exist.',
+        errors: { topicId: 'Selected topic does not exist.' },
+      })
     }
 
     const now = utcText()
@@ -219,29 +286,35 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
     }
 
     const body = req.body ?? {}
-    const { data, errors } = validateQuestionPayload(body, { partial: true })
-    const finalType = data.type ?? existing.type
+    const { data, errors } = validateQuestionPayload(body, { partial: true, existing })
+    const finalType = data.type ?? normalizeQuestionType(existing.type, 'SINGLE_CHOICE')
 
     let nextOptions = null
-    if (body.options !== undefined || finalType === 'NUMERICAL') {
+    if (finalType === 'NUMERICAL') {
+      nextOptions = []
+    } else if (body.options !== undefined || normalizeQuestionType(existing.type, 'SINGLE_CHOICE') === 'NUMERICAL') {
       nextOptions = normalizeOptions(body.options ?? [], finalType)
-      if (finalType !== 'NUMERICAL') {
-        if (nextOptions.length < 2) {
-          errors.options = 'Provide at least 2 non-empty options.'
-        } else if (!nextOptions.some((o) => o.isCorrect)) {
-          errors.options = 'Mark at least one option as the correct answer.'
-        }
+      if (nextOptions.length < 2) {
+        errors.options = 'Provide at least 2 non-empty options.'
+      } else if (!nextOptions.some((o) => o.isCorrect)) {
+        errors.options = 'Mark at least one option as the correct answer.'
       }
     }
 
     if (Object.keys(errors).length) {
-      return res.status(400).json({ errors })
+      return res.status(400).json({
+        error: Object.values(errors).join(' '),
+        errors,
+      })
     }
 
     if (data.topicId) {
       const topic = await P.Topic.where({ id: data.topicId }).first()
       if (!topic) {
-        return res.status(400).json({ errors: { topicId: 'Selected topic does not exist.' } })
+        return res.status(400).json({
+          error: 'Selected topic does not exist.',
+          errors: { topicId: 'Selected topic does not exist.' },
+        })
       }
     }
 
@@ -280,13 +353,19 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
       }
     }
 
-    const finalOptions = await P.QuestionOption.where({ questionId: existing.id })
-      .orderBy((o) => o.position.asc())
-      .all()
+    const finalOptions =
+      finalType === 'NUMERICAL'
+        ? []
+        : await P.QuestionOption.where({ questionId: existing.id })
+            .orderBy((o) => o.position.asc())
+            .all()
+
+    const topicRecord = await P.Topic.where({ id: data.topicId ?? existing.topicId }).first()
 
     res.json({
       question: {
         ...(updated ?? { ...existing, ...data }),
+        topicName: topicRecord?.name ?? (data.topicId ?? existing.topicId),
         options: finalOptions,
       },
     })
@@ -296,7 +375,7 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
   }
 })
 
-// DELETE /api/admin/questions/:id -> delete if unreferenced by attempts, or archive if used in attempts
+// DELETE /api/admin/questions/:id -> delete if unreferenced by attempts, or retire if used in attempts
 router.delete('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, res) => {
   try {
     const existing = await P.Question.where({ id: req.params.id }).first()
@@ -307,13 +386,13 @@ router.delete('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req,
     const usedInAttempt = await P.AttemptItem.where({ questionId: existing.id }).first()
     if (usedInAttempt) {
       await P.Question.where({ id: existing.id }).update({
-        status: 'ARCHIVED',
+        status: 'RETIRED',
         updatedAt: utcText(),
       })
       return res.json({
         ok: true,
-        archived: true,
-        message: 'Question is part of student attempts, so it was archived instead of deleted.',
+        retired: true,
+        message: 'Question is part of student attempts, so it was retired instead of deleted.',
       })
     }
 

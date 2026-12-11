@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
 import { getMyAttempts } from '../features/sarav/testsApi' // adjust import path if needed
+import { api } from '../lib/api'
 import { DASH } from '../components/ui'
+import StudentGrowthView from '../components/StudentGrowthView'
 import logo from '../assets/aakde_logo.png'
 
 function fmtScore(n) {
@@ -56,6 +58,20 @@ export default function Profile() {
       avgPct,
     }
   }, [attempts])
+
+  const liveExams = useMemo(() => {
+    const names = new Set()
+    for (const a of attempts) {
+      const label = a.examName || (a.examSlug ? a.examSlug.toUpperCase() : null)
+      if (label) names.add(label)
+    }
+    return [...names]
+  }, [attempts])
+
+  const fetchGrowth = (url) => {
+    const path = url.startsWith('/api') ? url.slice(4) : url
+    return api(path)
+  }
 
   if (!ready) return null
   if (!isLoggedIn) return <Navigate to="/login" replace />
@@ -147,11 +163,22 @@ export default function Profile() {
               </div>
 
               <p className="mt-5 text-sm text-soft">
-                Full blueprint tests are currently live for <strong className="text-main">ISS</strong>.
-                Additional examinations are coming soon.
+                {liveExams.length > 0 ? (
+                  <>
+                    Active attempt history covers{' '}
+                    <strong className="text-main">{liveExams.join(', ')}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Full blueprint tests are currently live for{' '}
+                    <strong className="text-main">ISS</strong>. Additional examinations are coming soon.
+                  </>
+                )}
               </p>
             </div>
           </section>
+
+          <StudentGrowthView mode="student" fetchGrowth={fetchGrowth} />
 
           <section className={`border ${DASH} bg-white p-6`}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">

@@ -2,6 +2,11 @@ const USER = 'aakde.user'
 const USED = 'aakde.freeDemos.v1'
 const EVENT = 'aakde:auth'
 const ADMIN_PATH = 'aakde.lastAdminPath'
+const ALLOWED_ADMIN_PATHS = new Set([
+  '/admin/enquiries',
+  '/admin/questions',
+  '/admin/students',
+])
 
 const read = (key, fallback) => {
   try {
@@ -51,9 +56,22 @@ export function markFreeDemoUsed(examId) {
 export const canTakeDemo = (examId) => isLoggedIn() || !hasUsedFreeDemo(examId)
 
 export const rememberAdminPath = (path) => {
-  try { sessionStorage.setItem(ADMIN_PATH, path) } catch {}
+  try {
+    if (typeof path !== 'string') return
+    const clean = path.split('?')[0].split('#')[0]
+    if (ALLOWED_ADMIN_PATHS.has(clean)) {
+      sessionStorage.setItem(ADMIN_PATH, clean)
+    } else {
+      sessionStorage.removeItem(ADMIN_PATH)
+    }
+  } catch {}
 }
 
 export const lastAdminPath = () => {
-  try { return sessionStorage.getItem(ADMIN_PATH) || '/admin' } catch { return '/admin' }
+  try {
+    const saved = sessionStorage.getItem(ADMIN_PATH)
+    return saved && ALLOWED_ADMIN_PATHS.has(saved) ? saved : '/admin/enquiries'
+  } catch {
+    return '/admin/enquiries'
+  }
 }

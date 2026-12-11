@@ -15,6 +15,7 @@ const EMPTY_FORM = {
   explanation: '',
   numericAnswer: '',
   numericTolerance: '0',
+  exams: [],
   options: [
     { text: '', isCorrect: true },
     { text: '', isCorrect: false },
@@ -116,9 +117,12 @@ export default function AdminQuestions() {
 
   const [questions, setQuestions] = useState(null)
   const [topics, setTopics] = useState([])
+  const [exams, setExams] = useState([])
   const [totalQuestions, setTotalQuestions] = useState(0)
   const [search, setSearch] = useState('')
   const [topicFilter, setTopicFilter] = useState('')
+  const [examFilter, setExamFilter] = useState('')
+  const [copiedId, setCopiedId] = useState('')
   const [page, setPage] = useState(1)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
@@ -131,11 +135,24 @@ export default function AdminQuestions() {
   const reqSeqRef = useRef(0)
   const searchRef = useRef(search)
   const topicFilterRef = useRef(topicFilter)
+  const examFilterRef = useRef(examFilter)
   const pageRef = useRef(page)
 
   searchRef.current = search
   topicFilterRef.current = topicFilter
+  examFilterRef.current = examFilter
   pageRef.current = page
+
+  const copyQuestionId = (id) => {
+    if (!id || !navigator?.clipboard) return
+    navigator.clipboard
+      .writeText(id)
+      .then(() => {
+        setCopiedId(id)
+        setTimeout(() => setCopiedId((curr) => (curr === id ? '' : curr)), 1500)
+      })
+      .catch(() => {})
+  }
 
   const handleError = useCallback(
     (err) => {
@@ -146,7 +163,12 @@ export default function AdminQuestions() {
   )
 
   const fetchQuestions = useCallback(
-    async ({ nextPage = 1, qVal = searchRef.current, tVal = topicFilterRef.current } = {}) => {
+    async ({
+      nextPage = 1,
+      qVal = searchRef.current,
+      tVal = topicFilterRef.current,
+      eVal = examFilterRef.current,
+    } = {}) => {
       const targetPage = Math.max(1, Number(nextPage) || 1)
       const seq = ++reqSeqRef.current
       setError('')
@@ -158,6 +180,7 @@ export default function AdminQuestions() {
         })
         if (String(qVal ?? '').trim()) params.set('q', String(qVal).trim())
         if (tVal) params.set('topicId', tVal)
+        if (eVal) params.set('examId', eVal)
 
         const data = await api(`/admin/questions?${params.toString()}`)
         if (seq !== reqSeqRef.current) return
@@ -174,6 +197,7 @@ export default function AdminQuestions() {
 
         setQuestions(list)
         setTopics(Array.isArray(data?.topics) ? data.topics : [])
+        setExams(Array.isArray(data?.exams) ? data.exams : [])
         setTotalQuestions(parsedTotal)
         if (pageRef.current !== nextValidPage) {
           setPage(nextValidPage)
@@ -194,7 +218,7 @@ export default function AdminQuestions() {
   })
 
   useEffect(() => {
-    fetchRef.current({ nextPage: 1, qVal: '', tVal: '' })
+    fetchRef.current({ nextPage: 1, qVal: '', tVal: '', eVal: '' })
     return () => {
       reqSeqRef.current += 1
     }
@@ -207,10 +231,10 @@ export default function AdminQuestions() {
       return
     }
     const timer = setTimeout(() => {
-      fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter })
+      fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter, eVal: examFilter })
     }, 250)
     return () => clearTimeout(timer)
-  }, [search, topicFilter])
+  }, [search, topicFilter, examFilter])
 
   const totalPages = Math.max(1, Math.ceil(totalQuestions / PAGE_SIZE))
   const visibleQuestions = questions ?? []
@@ -222,7 +246,7 @@ export default function AdminQuestions() {
   const goToPage = (nextPage) => {
     const targetPage = Math.max(1, Math.min(totalPages, nextPage))
     setPage(targetPage)
-    fetchRef.current({ nextPage: targetPage, qVal: search, tVal: topicFilter })
+    fetchRef.current({ nextPage: targetPage, qVal: search, tVal: topicFilter, eVal: examFilter })
     requestAnimationFrame(() => {
       listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
@@ -248,6 +272,7 @@ export default function AdminQuestions() {
       numericAnswer: q.numericAnswer !== null && q.numericAnswer !== undefined ? String(q.numericAnswer) : '',
       numericTolerance:
         q.numericTolerance !== null && q.numericTolerance !== undefined ? String(q.numericTolerance) : '0',
+      exams: Array.isArray(q.exams) ? q.exams : [],
       options:
         q.options?.length > 0
           ? q.options.map((o) => ({
@@ -329,15 +354,21 @@ export default function AdminQuestions() {
       }
 
       if (form.id) {
-        await api(`/admin/questions/${form.id}`, { method: 'PATCH', body: payload })
+        const res = await api(`/admin/questions/${form.id}`, { method: 'PATCH', body: payload })
         setNotice('Question updated.')
-        await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter })
+        if (res?.question) {
+          setForm((prev) => ({
+            ...prev,
+            exams: Array.isArray(res.question.exams) ? res.question.exams : prev.exams,
+          }))
+        }
+        await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter, eVal: examFilter })
       } else {
         await api('/admin/questions', { method: 'POST', body: payload })
         setNotice('Question created.')
         setForm({ ...EMPTY_FORM, topicId: form.topicId })
         setPage(1)
-        await fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter })
+        await fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter, eVal: examFilter })
       }
     } catch (err) {
       handleError(err)
@@ -357,7 +388,7 @@ export default function AdminQuestions() {
           : 'Question deleted.'
       )
       if (form.id === id) startCreate()
-      await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter })
+      await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter, eVal: examFilter })
     } catch (err) {
       handleError(err)
     }
@@ -379,13 +410,49 @@ export default function AdminQuestions() {
       <form ref={formRef} onSubmit={handleSave} className={`mt-6 border ${DASH} grid gap-5 p-6`}>
         <h2 className="font-display text-lg font-semibold">{form.id ? 'Edit Question' : 'Add Question'}</h2>
 
+        <div className={`flex flex-wrap items-center justify-between gap-3 border-b ${DASH} pb-3 text-xs`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-soft">Question ID:</span>
+            {form.id ? (
+              <>
+                <code className="rounded bg-main/10 px-2 py-0.5 font-mono text-main">{form.id}</code>
+                <button
+                  type="button"
+                  onClick={() => copyQuestionId(form.id)}
+                  className="border border-main/30 px-2 py-0.5 text-[11px] text-main hover:bg-main/10"
+                >
+                  {copiedId === form.id ? 'Copied' : 'Copy ID'}
+                </button>
+              </>
+            ) : (
+              <span className="italic text-soft">Auto-generated on save</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-medium text-soft">Exams:</span>
+            {form.exams?.length > 0 ? (
+              form.exams.map((ex) => (
+                <span
+                  key={ex.id}
+                  className="rounded-full border border-main/25 bg-main/5 px-2.5 py-0.5 text-[11px] font-medium text-main"
+                >
+                  {ex.name}
+                </span>
+              ))
+            ) : (
+              <span className="text-soft">Shared bank (assigned via topic blueprint / tests)</span>
+            )}
+          </div>
+        </div>
+
         <div className="grid gap-4 md:grid-cols-4">
-          <label className="grid gap-1 text-sm">
+          <label className="grid min-w-0 gap-1 text-sm">
             <span>Topic</span>
             <select
               value={form.topicId}
               onChange={(e) => setForm({ ...form, topicId: e.target.value })}
-              className={`border ${DASH} bg-paper px-3 py-2`}
+              className={`w-full min-w-0 border ${DASH} bg-paper px-3 py-2`}
             >
               {topics.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
@@ -393,12 +460,12 @@ export default function AdminQuestions() {
             </select>
           </label>
 
-          <label className="grid gap-1 text-sm">
+          <label className="grid min-w-0 gap-1 text-sm">
             <span>Type</span>
             <select
               value={form.type}
               onChange={(e) => changeType(e.target.value)}
-              className={`border ${DASH} bg-paper px-3 py-2`}
+              className={`w-full min-w-0 border ${DASH} bg-paper px-3 py-2`}
             >
               <option value="SINGLE_CHOICE">MCQ (Single Choice)</option>
               <option value="MULTIPLE_SELECT">MSQ (Multiple Select)</option>
@@ -406,12 +473,12 @@ export default function AdminQuestions() {
             </select>
           </label>
 
-          <label className="grid gap-1 text-sm">
+          <label className="grid min-w-0 gap-1 text-sm">
             <span>Difficulty</span>
             <select
               value={form.difficulty}
               onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
-              className={`border ${DASH} bg-paper px-3 py-2`}
+              className={`w-full min-w-0 border ${DASH} bg-paper px-3 py-2`}
             >
               <option value="EASY">EASY</option>
               <option value="MEDIUM">MEDIUM</option>
@@ -419,12 +486,12 @@ export default function AdminQuestions() {
             </select>
           </label>
 
-          <label className="grid gap-1 text-sm">
+          <label className="grid min-w-0 gap-1 text-sm">
             <span>Status</span>
             <select
               value={form.status}
               onChange={(e) => setForm({ ...form, status: e.target.value })}
-              className={`border ${DASH} bg-paper px-3 py-2`}
+              className={`w-full min-w-0 border ${DASH} bg-paper px-3 py-2`}
             >
               <option value="PUBLISHED">PUBLISHED</option>
               <option value="DRAFT">DRAFT</option>
@@ -579,11 +646,21 @@ export default function AdminQuestions() {
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="search"
-            placeholder="Search question text or topic…"
+            placeholder="Search ID, text, topic, or exam…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className={`w-60 border ${DASH} bg-paper px-3 py-2 text-sm`}
+            className={`w-64 border ${DASH} bg-paper px-3 py-2 text-sm`}
           />
+          <select
+            value={examFilter}
+            onChange={(e) => setExamFilter(e.target.value)}
+            className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
+          >
+            <option value="">All exams</option>
+            {exams.map((ex) => (
+              <option key={ex.id} value={ex.id}>{ex.name}</option>
+            ))}
+          </select>
           <select
             value={topicFilter}
             onChange={(e) => setTopicFilter(e.target.value)}
@@ -598,20 +675,21 @@ export default function AdminQuestions() {
             type="button"
             onClick={() => {
               setPage(1)
-              fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter })
+              fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter, eVal: examFilter })
             }}
             className={ghostBtn}
           >
             Filter
           </button>
-          {(search || topicFilter) && (
+          {(search || topicFilter || examFilter) && (
             <button
               type="button"
               onClick={() => {
                 setSearch('')
                 setTopicFilter('')
+                setExamFilter('')
                 setPage(1)
-                fetchRef.current({ nextPage: 1, qVal: '', tVal: '' })
+                fetchRef.current({ nextPage: 1, qVal: '', tVal: '', eVal: '' })
               }}
               className={ghostBtn}
             >
@@ -630,10 +708,37 @@ export default function AdminQuestions() {
         {questions === null && <p className="text-soft">Loading questions…</p>}
         {visibleQuestions.map((q) => (
           <article key={q.id} className={`border ${DASH} p-5`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase">
-              <span>{q.topicName} · {q.type} · {q.difficulty}</span>
-              <span>{q.status}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 font-semibold uppercase">
+                <span>{q.topicName} · {q.type} · {q.difficulty}</span>
+                <span className="text-soft">•</span>
+                <code className="font-mono font-normal lowercase text-soft">{q.id}</code>
+                <button
+                  type="button"
+                  onClick={() => copyQuestionId(q.id)}
+                  className="border border-main/25 px-1.5 py-0.5 text-[10px] font-medium uppercase text-main hover:bg-main/10"
+                >
+                  {copiedId === q.id ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+              <span className="font-semibold uppercase">{q.status}</span>
             </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {(q.exams ?? []).length > 0 ? (
+                q.exams.map((ex) => (
+                  <span
+                    key={ex.id}
+                    className="rounded-full border border-main/20 bg-main/5 px-2.5 py-0.5 text-[11px] font-medium text-main"
+                  >
+                    {ex.name}
+                  </span>
+                ))
+              ) : (
+                <span className="text-xs italic text-soft">Unassigned to any exam test/blueprint</span>
+              )}
+            </div>
+
             <p className="mt-2 font-medium">
               <MathLineText text={q.text} />
             </p>

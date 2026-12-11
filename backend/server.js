@@ -9,6 +9,7 @@ import { loadUser } from './middleware/auth.js'
 import authRoutes from './routes/auth.js'
 import enquiryRoutes from './routes/enquiries.js'
 import adminQuestionRoutes from './routes/adminQuestions.js'
+import growthRoutes from './routes/growth.js'
 
 const app = express()
 app.set('trust proxy', 1) // Required behind Render's HTTPS reverse proxy
@@ -32,6 +33,7 @@ app.use('/api', enquiryRoutes)
 app.use('/api', examRoutes)
 app.use('/api', attemptRoutes)
 app.use('/api', adminQuestionRoutes)
+app.use('/api', growthRoutes)
 
 app.get('/api/health', async (_req, res) => {
   try {

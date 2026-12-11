@@ -17,6 +17,8 @@ import RequireStaff from './components/admin/RequireStaff'
 
 const AdminEnquiries = lazy(() => import('./pages/admin/AdminEnquiries'))
 const AdminQuestions = lazy(() => import('./pages/admin/AdminQuestions'))
+const AdminStudents = lazy(() => import('./pages/admin/AdminStudents'))
+
 
 
 export default function App() {
@@ -48,6 +50,7 @@ export default function App() {
         <Route index element={<Navigate to="enquiries" replace />} />
         <Route path="enquiries" element={<AdminEnquiries />} />
         <Route path="questions" element={<AdminQuestions />} />
+        <Route path="students" element={<AdminStudents />} />
         <Route path="*" element={<Navigate to="enquiries" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

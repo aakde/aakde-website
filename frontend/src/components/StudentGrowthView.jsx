@@ -1,0 +1,267 @@
+import { useEffect, useMemo, useState } from 'react'
+import { DASH } from './ui'
+
+function fmtDelta(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return 'N/A'
+  const n = Number(v)
+  return `${n > 0 ? '+' : ''}${n.toFixed(1)}%`
+}
+
+function TrendSvg({ timeline }) {
+  if (!timeline?.length) {
+    return <p className="text-sm text-soft">No submitted attempts in this window yet.</p>
+  }
+
+  const w = 720
+  const h = 210
+  const pad = { top: 16, right: 16, bottom: 28, left: 42 }
+  const pw = w - pad.left - pad.right
+  const ph = h - pad.top - pad.bottom
+
+  const x = (i) =>
+    timeline.length === 1 ? pad.left + pw / 2 : pad.left + (i / (timeline.length - 1)) * pw
+  const y = (pct) =>
+    pad.top + ph - (Math.max(0, Math.min(100, Number(pct ?? 0))) / 100) * ph
+
+  const scorePts = timeline.map((d, i) => `${x(i)},${y(d.scorePct)}`).join(' ')
+  const rollPts = timeline
+    .map((d, i) => `${x(i)},${y(d.rolling3AvgPct ?? d.scorePct)}`)
+    .join(' ')
+
+  return (
+    <div className="overflow-x-auto">
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full min-w-[34rem]">
+        {[0, 25, 50, 75, 100].map((tick) => {
+          const ty = y(tick)
+          return (
+            <g key={tick}>
+              <line
+                x1={pad.left}
+                y1={ty}
+                x2={w - pad.right}
+                y2={ty}
+                stroke="currentColor"
+                strokeOpacity="0.14"
+                strokeDasharray="3 3"
+              />
+              <text x={pad.left - 8} y={ty + 4} textAnchor="end" fontSize="11" fill="currentColor" opacity="0.6">
+                {tick}%
+              </text>
+            </g>
+          )
+        })}
+        <polyline fill="none" stroke="currentColor" strokeOpacity="0.4" strokeWidth="2" strokeDasharray="5 4" points={rollPts} />
+        <polyline fill="none" stroke="currentColor" strokeWidth="2.5" points={scorePts} />
+        {timeline.map((d, i) => (
+          <circle key={d.attemptId} cx={x(i)} cy={y(d.scorePct)} r="3.5" fill="currentColor">
+            <title>{`${d.testTitle}: ${d.scorePct}% (3-test avg ${d.rolling3AvgPct}%)`}</title>
+          </circle>
+        ))}
+      </svg>
+      <div className="mt-2 flex flex-wrap gap-5 text-xs text-soft">
+        <span>Solid line: Attempt score %</span>
+        <span>Dashed line: Rolling 3-test average</span>
+      </div>
+    </div>
+  )
+}
+
+export default function StudentGrowthView({
+  mode = 'student', // 'student' | 'admin'
+  userId = '',
+  students = [],
+  onSelectStudent,
+  exams = [],
+  fetchGrowth, // optional custom fetcher (e.g. axios/api helper with auth header)
+}) {
+  const [examSlug, setExamSlug] = useState('')
+  const [days, setDays] = useState('90')
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const endpoint = useMemo(() => {
+    if (mode === 'admin') {
+      if (!userId) return null
+      return `/api/admin/students/${encodeURIComponent(userId)}/growth`
+    }
+    return '/api/me/growth'
+  }, [mode, userId])
+
+  useEffect(() => {
+    if (!endpoint) {
+      setData(null)
+      return
+    }
+    let live = true
+    setLoading(true)
+    setError('')
+
+    const qs = new URLSearchParams({ days })
+    if (examSlug) qs.set('examSlug', examSlug)
+    const url = `${endpoint}?${qs.toString()}`
+
+    const run =
+      typeof fetchGrowth === 'function'
+        ? fetchGrowth(url)
+        : fetch(url, { credentials: 'include' }).then(async (r) => {
+            if (!r.ok) throw new Error(`Failed to load growth (${r.status})`)
+            return r.json()
+          })
+
+    run
+      .then((json) => {
+        if (live) setData(json)
+      })
+      .catch((e) => {
+        if (live) setError(e.message || 'Unable to load growth data')
+      })
+      .finally(() => {
+        if (live) setLoading(false)
+      })
+
+    return () => {
+      live = false
+    }
+  }, [endpoint, examSlug, days, fetchGrowth])
+
+  const summary = data?.summary ?? {}
+  const timeline = data?.timeline ?? []
+  const topics = data?.topics ?? []
+
+  return (
+    <section className={`border ${DASH} bg-white p-6 space-y-6`}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">
+            {mode === 'admin' ? 'Student growth diagnostic' : 'My growth trajectory'}
+          </h2>
+          <p className="text-sm text-soft">
+            Computed from submitted attempts using attempt deltas, rolling averages, and topic accuracy.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {mode === 'admin' && students.length > 0 && (
+            <select
+              value={userId}
+              onChange={(e) => onSelectStudent?.(e.target.value)}
+              className={`border ${DASH} bg-white px-3 py-2 text-sm`}
+            >
+              <option value="">Select student</option>
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name || s.email || s.id}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {exams.length > 0 && (
+            <select
+              value={examSlug}
+              onChange={(e) => setExamSlug(e.target.value)}
+              className={`border ${DASH} bg-white px-3 py-2 text-sm`}
+            >
+              <option value="">All exams</option>
+              {exams.map((ex) => (
+                <option key={ex.slug || ex.id} value={ex.slug || ex.id}>
+                  {ex.name || ex.slug}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <select
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+            className={`border ${DASH} bg-white px-3 py-2 text-sm`}
+          >
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="365">Last 1 year</option>
+            <option value="all">All time</option>
+          </select>
+        </div>
+      </div>
+
+      {mode === 'admin' && !userId && (
+        <p className="text-sm text-soft">Choose a student to inspect their growth history.</p>
+      )}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {loading && <p className="text-sm text-soft">Loading growth metrics…</p>}
+
+      {!loading && data && (
+        <>
+          <dl className={`grid grid-cols-2 gap-4 border-y ${DASH} py-4 md:grid-cols-4`}>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Latest score</dt>
+              <dd className="mt-1 font-display text-2xl font-bold text-main">
+                {summary.latestScorePct != null ? `${summary.latestScorePct}%` : '-'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Delta vs previous</dt>
+              <dd className="mt-1 font-display text-2xl font-bold text-main">
+                {fmtDelta(summary.deltaVsPreviousPct)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Delta vs first</dt>
+              <dd className="mt-1 font-display text-2xl font-bold text-main">
+                {fmtDelta(summary.deltaVsBaselinePct)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Topic mastery</dt>
+              <dd className="mt-1 font-display text-2xl font-bold text-accent">
+                {summary.topicMasteryPct != null ? `${summary.topicMasteryPct}%` : '-'}
+              </dd>
+            </div>
+          </dl>
+
+          <TrendSvg timeline={timeline} />
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-left text-sm">
+              <thead>
+                <tr className={`border-y ${DASH} text-xs uppercase tracking-[0.12em] text-soft`}>
+                  <th className="py-2.5 pr-4">Topic</th>
+                  <th className="py-2.5 pr-4">Attempted</th>
+                  <th className="py-2.5 pr-4">Correct</th>
+                  <th className="py-2.5 pr-4">Accuracy</th>
+                  {mode === 'admin' && <th className="py-2.5">Intervention</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {topics.length === 0 ? (
+                  <tr>
+                    <td colSpan={mode === 'admin' ? 5 : 4} className="py-4 text-soft">
+                      No topic-level attempt items recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  topics.map((t) => (
+                    <tr key={t.topicId} className={`border-b ${DASH}`}>
+                      <td className="py-2.5 pr-4 font-medium text-main">{t.topicLabel}</td>
+                      <td className="py-2.5 pr-4 text-soft">{t.attempted}</td>
+                      <td className="py-2.5 pr-4 text-soft">{t.correct}</td>
+                      <td className="py-2.5 pr-4 font-semibold text-main">
+                        {t.accuracyPct != null ? `${t.accuracyPct}%` : '-'}
+                      </td>
+                      {mode === 'admin' && (
+                        <td className="py-2.5 text-soft">
+                          {(t.accuracyPct ?? 0) < 50 ? 'Needs review' : 'On track'}
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}

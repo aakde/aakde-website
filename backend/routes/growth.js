@@ -65,31 +65,169 @@ router.get('/admin/students/:userId/growth', requireAuth, requireAdmin, async (r
   }
 })
 
-// GET /api/admin/students -> Student directory for the admin growth selector
+
+// GET /api/admin/students -> Student directory + topic-wise growth summary for table view
+// GET /api/admin/students -> Deduplicated student directory + topic-wise & attempt growth
 router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const [users, attempts] = await Promise.all([
+    const days = normalizeDays(req.query.days)
+    const examSlug = req.query.examSlug || null
+
+    const [users, attempts, tests, exams] = await Promise.all([
       P.User.all(),
       P.Attempt.all(),
+      P.Test.all(),
+      P.Exam.all(),
     ])
 
-    const countsByUser = new Map()
+    const testById = new Map(tests.map((t) => [t.id, t]))
+    const examById = new Map(exams.map((e) => [e.id, e]))
+
+    const attemptsByUser = new Map()
     for (const a of attempts) {
-      countsByUser.set(a.userId, (countsByUser.get(a.userId) ?? 0) + 1)
+      const list = attemptsByUser.get(a.userId) ?? []
+      list.push(a)
+      attemptsByUser.set(a.userId, list)
     }
 
-    const students = users
-      .filter((u) => {
-        const role = String(u.role ?? '').toUpperCase()
-        return role !== 'ADMIN' && role !== 'SUPER_ADMIN'
+    // Deduplicate users by id and normalized email
+    const dedupedUsers = new Map()
+    for (const u of users) {
+      const role = String(u.role ?? '').toUpperCase()
+      if (role === 'ADMIN' || role === 'SUPER_ADMIN') continue
+      const key = u.id || String(u.email ?? '').trim().toLowerCase()
+      if (!key || dedupedUsers.has(key)) continue
+      dedupedUsers.set(key, u)
+    }
+
+    const baseStudents = Array.from(dedupedUsers.values())
+      .map((u) => {
+        const userAttempts = attemptsByUser.get(u.id) ?? []
+        return {
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          attemptCount: userAttempts.length,
+          userAttempts,
+        }
       })
-      .map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        attemptCount: countsByUser.get(u.id) ?? 0,
-      }))
       .sort((a, b) => b.attemptCount - a.attemptCount)
+
+    const students = []
+    const batchSize = 5
+
+    for (let i = 0; i < baseStudents.length; i += batchSize) {
+      const batch = baseStudents.slice(i, i + batchSize)
+      const enriched = await Promise.all(
+        batch.map(async (stu) => {
+          const sortedAttempts = [...stu.userAttempts].sort(
+            (a, b) => Date.parse(a.submittedAt || a.startedAt || 0) - Date.parse(b.submittedAt || b.startedAt || 0)
+          )
+
+          const attemptHistory = sortedAttempts.map((att, idx) => {
+            const prev = idx > 0 ? sortedAttempts[idx - 1] : null
+            const max = Number(att.maxScore) || 0
+            const pct = max > 0 ? (Number(att.score ?? 0) / max) * 100 : null
+            const prevPct =
+              prev && Number(prev.maxScore) > 0
+                ? (Number(prev.score ?? 0) / Number(prev.maxScore)) * 100
+                : null
+            const test = testById.get(att.testId)
+            const exam = test ? examById.get(test.examId) : null
+
+            return {
+              id: att.id,
+              attemptNumber: idx + 1,
+              testTitle: test?.title ?? 'Practice Test',
+              examName: exam?.name ?? (exam?.slug ? exam.slug.toUpperCase() : 'General'),
+              status: att.status,
+              score: Number(att.score ?? 0),
+              maxScore: max,
+              accuracy: pct !== null ? Number(pct.toFixed(1)) : null,
+              deltaVsPrev:
+                pct !== null && prevPct !== null ? Number((pct - prevPct).toFixed(1)) : null,
+              submittedAt: att.submittedAt ?? att.startedAt ?? null,
+            }
+          })
+
+          if (stu.attemptCount === 0) {
+            return {
+              id: stu.id,
+              name: stu.name,
+              email: stu.email,
+              attemptCount: 0,
+              overallGrowth: null,
+              topicGrowth: [],
+              attemptHistory: [],
+            }
+          }
+
+          try {
+            const growth = await computeStudentGrowth({
+              userId: stu.id,
+              examSlug,
+              days,
+              viewerRole: 'admin',
+            })
+
+            const rawTopics =
+              growth?.byTopic ??
+              growth?.topics ??
+              growth?.sections ??
+              growth?.topicBreakdown ??
+              []
+
+            // Deduplicate topics by normalized name
+            const topicMap = new Map()
+            const entries = Array.isArray(rawTopics)
+              ? rawTopics.map((t) => [t.topic ?? t.section ?? t.label ?? t.name ?? 'General', t])
+              : Object.entries(rawTopics)
+
+            for (const [rawName, t] of entries) {
+              const name = String(rawName || 'General').trim()
+              const key = name.toLowerCase()
+              if (!topicMap.has(key)) {
+                topicMap.set(key, {
+                  topic: name,
+                  attempted: Number(t?.attempted ?? t?.total ?? 0),
+                  correct: Number(t?.correct ?? 0),
+                  accuracy: t?.accuracy ?? t?.currentAccuracy ?? null,
+                  delta: t?.delta ?? t?.growth ?? t?.improvement ?? null,
+                })
+              }
+            }
+
+            return {
+              id: stu.id,
+              name: stu.name,
+              email: stu.email,
+              attemptCount: stu.attemptCount,
+              overallGrowth:
+                growth?.overallDelta ??
+                growth?.growthDelta ??
+                growth?.summary?.delta ??
+                (attemptHistory.length >= 2
+                  ? attemptHistory[attemptHistory.length - 1].accuracy - attemptHistory[0].accuracy
+                  : null),
+              topicGrowth: Array.from(topicMap.values()),
+              attemptHistory,
+            }
+          } catch (err) {
+            console.warn('Growth summary failed for student', stu.id, err?.message)
+            return {
+              id: stu.id,
+              name: stu.name,
+              email: stu.email,
+              attemptCount: stu.attemptCount,
+              overallGrowth: null,
+              topicGrowth: [],
+              attemptHistory,
+            }
+          }
+        })
+      )
+      students.push(...enriched)
+    }
 
     return res.json({ students })
   } catch (err) {

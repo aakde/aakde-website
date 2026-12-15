@@ -18,6 +18,39 @@ function isDynamicBlueprintTest(t) {
   )
 }
 
+function toSubmitPayload(test, responses) {
+  const byId = new Map((test?.questions ?? []).map((q) => [q.id, q]))
+  const payload = {}
+
+  for (const [qId, entry] of Object.entries(responses ?? {})) {
+    const q = byId.get(qId)
+    const raw = entry && typeof entry === 'object' && 'answer' in entry ? entry.answer : entry
+
+    if (raw === null || raw === undefined || raw === '') {
+      payload[qId] = null
+      continue
+    }
+
+    if (q?.type === 'NUMERICAL') {
+      payload[qId] = raw
+      continue
+    }
+
+    const opts = Array.isArray(q?.options) ? q.options : []
+    if (Array.isArray(raw)) {
+      payload[qId] = raw
+        .map((idxOrId) => (typeof idxOrId === 'number' ? opts[idxOrId]?.id : idxOrId))
+        .filter(Boolean)
+    } else if (typeof raw === 'number') {
+      payload[qId] = opts[raw]?.id ?? null
+    } else {
+      payload[qId] = String(raw)
+    }
+  }
+
+  return payload
+}
+
 /* One page, three steps: instructions -> test -> result */
 export default function TestPage() {
   const { id } = useParams()
@@ -31,6 +64,7 @@ export default function TestPage() {
   const [attemptId, setAttemptId] = useState(null)
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState('')
+  const [submitError, setSubmitError] = useState('')
 
   useEffect(() => {
     let live = true
@@ -38,6 +72,7 @@ export default function TestPage() {
     setSessionTest(null)
     setAttemptId(null)
     setStartError('')
+    setSubmitError('')
     getTest(id).then((t) => {
       if (!live) return
       const valid = t && (t.questions?.length || isDynamicBlueprintTest(t))
@@ -94,33 +129,61 @@ export default function TestPage() {
   }
 
   const submit = async (responses, timeTaken) => {
-    const localResult = scoreTest(test, responses)
+    setSubmitError('')
+
+    // Server-graded tests (with an attemptId) have no answer key in the browser
+    let localResult = {}
+    if (!attemptId) {
+      try {
+        localResult = scoreTest(test, responses)
+      } catch (err) {
+        console.error('scoreTest failed:', err)
+        setSubmitError('Could not score this test.')
+        throw err
+      }
+    }
     let finalResult = localResult
 
     if (attemptId) {
+      let graded
       try {
-        const serverGraded = await submitAttempt(attemptId, responses)
-        finalResult = {
-          ...localResult,
-          score: Number(serverGraded.score ?? localResult.score),
-          maxScore: Number(serverGraded.maxScore ?? localResult.maxScore),
-          correctCount: serverGraded.correctCount,
-          wrongCount: serverGraded.wrongCount,
-          skippedCount: serverGraded.skippedCount,
-        }
+        graded = await submitAttempt(attemptId, toSubmitPayload(test, responses))
       } catch (err) {
-        console.error('Server attempt submit failed, using local summary:', err)
+        if (err?.status === 401) {
+          navigate('/login', { replace: true, state: { from: location.pathname, reason: 'auth-required' } })
+          throw err
+        }
+        if (err?.status === 409 && err?.payload?.error === 'ATTEMPT_ALREADY_FINALIZED') {
+          graded = err.payload
+        } else {
+          setSubmitError(err?.payload?.error || err?.message || 'Could not submit attempt to server.')
+          throw err
+        }
+      }
+      finalResult = {
+        ...localResult,
+        score: Number(graded.score ?? localResult.score ?? 0),
+        maxScore: Number(graded.maxScore ?? localResult.maxScore ?? 0),
+        correctCount: graded.correctCount ?? localResult.correctCount,
+        wrongCount: graded.wrongCount ?? localResult.wrongCount,
+        skippedCount: graded.skippedCount ?? localResult.skippedCount,
+        items: Array.isArray(graded.items) ? graded.items : [],
       }
     }
 
-    await saveAttempt({
-      attemptId: attemptId ?? undefined,
-      testId: test.id,
-      score: finalResult.score,
-      maxScore: finalResult.maxScore,
-      timeTaken,
-      date: new Date().toISOString(),
-    })
+    try {
+      await saveAttempt({
+        attemptId: attemptId ?? undefined,
+        testId: test.id,
+        score: finalResult.score,
+        maxScore: finalResult.maxScore,
+        timeTaken,
+        date: new Date().toISOString(),
+      })
+    } catch (err) {
+      console.warn('saveAttempt failed:', err)
+    }
+
     setOutcome({ responses, result: finalResult, timeTaken })
     setStep('result')
     window.scrollTo({ top: 0 })
@@ -132,6 +195,7 @@ export default function TestPage() {
 
   const start = async () => {
     setStartError('')
+    setSubmitError('')
     if (isDynamicBlueprintTest(test)) {
       if (!isLoggedIn()) {
         navigate('/login', { replace: true, state: { from: location.pathname, reason: 'auth-required' } })
@@ -165,6 +229,7 @@ export default function TestPage() {
     setAttemptId(null)
     setSessionTest(null)
     setOutcome(null)
+    setSubmitError('')
     setRound((r) => r + 1)
     setStep('instructions')
     window.scrollTo({ top: 0 })
@@ -194,7 +259,12 @@ export default function TestPage() {
             {startError && <p role="alert" className="mt-4 text-sm text-red-600">{startError}</p>}
           </>
         )}
-        {step === 'running' && <TestRunner key={round} test={test} onSubmit={submit} />}
+        {step === 'running' && (
+          <>
+            <TestRunner key={round} test={test} onSubmit={submit} />
+            {submitError && <p role="alert" className="mt-3 text-sm text-red-600">{submitError}</p>}
+          </>
+        )}
         {step === 'result' && <Result test={test} {...outcome} onRetake={retake} />}
       </main>
     </div>

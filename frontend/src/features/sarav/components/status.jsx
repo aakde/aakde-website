@@ -15,8 +15,14 @@ const LEGEND = [
   ['answered-marked', 'Answered and marked for review'],
 ]
 
-export const statusOf = (r) =>
-  r.answer != null && r.marked ? 'answered-marked' : r.marked ? 'marked' : r.answer != null ? 'answered' : r.visited ? 'not-answered' : 'not-visited'
+export const statusOf = (r) => {
+  if (!r) return 'not-visited'
+  if (r.answer != null && r.marked) return 'answered-marked'
+  if (r.marked) return 'marked'
+  if (r.answer != null) return 'answered'
+  if (r.visited) return 'not-answered'
+  return 'not-visited'
+}
 
 export function Legend() {
   return (
@@ -24,7 +30,9 @@ export function Legend() {
       {LEGEND.map(([status, label]) => (
         <li key={status} className="flex items-center gap-3">
           <span className={`relative h-6 w-6 shrink-0 rounded ${STATUS_CLASS[status]}`}>
-            {status === 'answered-marked' && <i className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-success" />}
+            {status === 'answered-marked' && (
+              <i className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-success" />
+            )}
           </span>
           {label}
         </li>

@@ -73,6 +73,8 @@ export default function StudentGrowthView({
   onSelectStudent,
   exams = [],
   fetchGrowth, // optional custom fetcher (e.g. axios/api helper with auth header)
+  hideDiagnostic = false,
+  attempts = [], // optional attemptHistory passed from AdminStudents
 }) {
   const [examSlug, setExamSlug] = useState('')
   const [days, setDays] = useState('90')
@@ -128,18 +130,33 @@ export default function StudentGrowthView({
   const summary = data?.summary ?? {}
   const timeline = data?.timeline ?? []
   const topics = data?.topics ?? []
+  const attemptRows = useMemo(() => {
+    if (Array.isArray(data?.attempts) && data.attempts.length > 0) return data.attempts
+    if (Array.isArray(attempts) && attempts.length > 0) return attempts
+    return timeline.map((d, i) => ({
+      id: d.attemptId ?? i,
+      attemptNumber: i + 1,
+      testTitle: d.testTitle ?? 'Practice Test',
+      score: d.score,
+      maxScore: d.maxScore,
+      accuracy: d.scorePct,
+      deltaVsPrev: i > 0 && timeline[i - 1]?.scorePct != null && d.scorePct != null
+        ? Number((d.scorePct - timeline[i - 1].scorePct).toFixed(1))
+        : null,
+      submittedAt: d.submittedAt ?? null,
+    }))
+  }, [data?.attempts, attempts, timeline])
 
   return (
     <section className={`border ${DASH} bg-white p-6 space-y-6`}>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold">
-            {mode === 'admin' ? 'Student growth diagnostic' : 'My growth trajectory'}
-          </h2>
-          <p className="text-sm text-soft">
-            Computed from submitted attempts using attempt deltas, rolling averages, and topic accuracy.
-          </p>
-        </div>
+        {!hideDiagnostic && (
+          <div>
+            <h2 className="text-xl font-semibold">
+              {mode === 'admin' ? 'Student growth' : 'My growth trajectory'}
+            </h2>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {mode === 'admin' && students.length > 0 && (
@@ -221,6 +238,44 @@ export default function StudentGrowthView({
           </dl>
 
           <TrendSvg timeline={timeline} />
+
+          {mode === 'admin' && attemptRows.length > 0 && (
+            <div className="overflow-x-auto">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-soft">
+                Attempt growth log
+              </h3>
+              <table className="w-full min-w-[36rem] text-left text-sm">
+                <thead>
+                  <tr className={`border-y ${DASH} text-xs uppercase tracking-[0.12em] text-soft`}>
+                    <th className="py-2 pr-4">#</th>
+                    <th className="py-2 pr-4">Test</th>
+                    <th className="py-2 pr-4">Score</th>
+                    <th className="py-2 pr-4">Accuracy</th>
+                    <th className="py-2 pr-4">Delta vs Prev</th>
+                    <th className="py-2">Submitted</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {attemptRows.map((att, idx) => (
+                    <tr key={att.id ?? idx} className={`border-b ${DASH}`}>
+                      <td className="py-2 pr-4 tabular-nums">{att.attemptNumber ?? idx + 1}</td>
+                      <td className="py-2 pr-4 font-medium text-main">{att.testTitle}</td>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {att.score != null && att.maxScore != null ? `${att.score} / ${att.maxScore}` : '-'}
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {att.accuracy != null ? `${att.accuracy}%` : '-'}
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums">{fmtDelta(att.deltaVsPrev)}</td>
+                      <td className="py-2 text-xs text-soft">
+                        {att.submittedAt ? new Date(att.submittedAt).toLocaleDateString() : '-'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] text-left text-sm">

@@ -21,7 +21,7 @@ export default function Services() {
         </SectionHead>
 
         <div className={`grid border-t ${DASH} md:grid-cols-2 lg:flex lg:h-[clamp(21rem,48svh,28rem)] lg:border-b`}>
-          {services.map(({ slug, word, icon: Icon, title, text, cta }, i) => {
+          {services.map(({ slug, word, title, text, cta }, i) => {
             const open = active === i
             return (
               <Link
@@ -46,7 +46,6 @@ export default function Services() {
                   >
                     {word}
                   </span>
-                  <Icon size={24} strokeWidth={1.6} aria-hidden="true" className="shrink-0 text-bright" />
                 </div>
 
                 {/* lg:pt-6 keeps a long title from touching the word row in a narrow panel */}

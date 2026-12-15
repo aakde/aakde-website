@@ -1,8 +1,3 @@
-// Sets the role of an existing account.
-// Register on the site first, then run one of:
-//   npm run make-admin -- you@example.com            makes the account an ADMIN
-//   npm run make-admin -- you@example.com STAFF      can read enquiries, not manage everything
-//   npm run make-admin -- you@example.com STUDENT    takes admin rights away again
 import 'dotenv/config'
 import { db } from '../db.js'
 import { utcText } from '../lib/time.js'

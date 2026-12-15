@@ -69,6 +69,7 @@ export default function TestRunner({ test, onSubmit }) {
   const [left, setLeft] = useState(Math.round(duration * 60))
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [submitFailed, setSubmitFailed] = useState('')
   const [notice, setNotice] = useState(null)
 
   const responsesRef = useRef(responses)
@@ -78,13 +79,17 @@ export default function TestRunner({ test, onSubmit }) {
   const questionBoxRef = useRef(null)
 
   const finish = async () => {
+    console.log('finish called, doneRef =', doneRef.current)
     if (doneRef.current) return
     doneRef.current = true
+    setSubmitFailed('')
     setSubmitting(true)
-    const seconds = Math.min(Math.round(duration * 60), Math.round((Date.now() - startRef.current) / 1000))
+    const timeTaken = Math.min(Math.round(duration * 60), Math.round((Date.now() - startRef.current) / 1000))
     try {
-      await onSubmit(responsesRef.current, seconds)
-    } catch {
+      await onSubmit(responsesRef.current, timeTaken)
+    } catch (err) {
+      console.error('Submit failed:', err)
+      setSubmitFailed(err?.payload?.error || err?.message || 'Could not submit. Please try again.')
       doneRef.current = false
       setSubmitting(false)
     }
@@ -310,7 +315,14 @@ export default function TestRunner({ test, onSubmit }) {
               <Legend />
             </div>
           </div>
-          <button type="button" className="btn btn-primary mt-4 w-full" onClick={() => setConfirming(true)}>
+          <button
+            type="button"
+            className="btn btn-primary mt-4 w-full"
+            onClick={() => {
+              setSubmitFailed('')
+              setConfirming(true)
+            }}
+          >
             Submit test
           </button>
         </aside>
@@ -331,6 +343,7 @@ export default function TestRunner({ test, onSubmit }) {
               <dt className="text-soft">Marked for review</dt>
               <dd className="text-right font-semibold">{counts.marked + counts['answered-marked']}</dd>
             </dl>
+            {submitFailed && <p role="alert" className="mt-4 text-sm font-medium text-danger">{submitFailed}</p>}
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" className={ghostBtn} disabled={submitting} onClick={() => setConfirming(false)}>
                 Cancel

@@ -68,6 +68,7 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
     let correctCount = 0
     let wrongCount = 0
     let skippedCount = 0
+    const gradedItems = []
 
     for (const item of items) {
       const marks = Number(item.marks ?? 1)
@@ -82,6 +83,7 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
       let isAttempted = false
       let isCorrect = false
       let marksAwarded = 0
+      let correctOptionIds = []
 
       if (snap.type === 'NUMERICAL') {
         const trimmed = rawAns === undefined || rawAns === null ? '' : String(rawAns).trim()
@@ -99,11 +101,12 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
             ? [String(rawAns)]
             : []
 
+        const snapOptions = Array.isArray(snap.options) ? snap.options : []
+        correctOptionIds = snapOptions.filter((o) => o.isCorrect).map((o) => String(o.id))
+
         if (selectedIds.length > 0) {
           isAttempted = true
-          const snapOptions = Array.isArray(snap.options) ? snap.options : []
-          const correctIds = snapOptions.filter((o) => o.isCorrect).map((o) => String(o.id))
-          isCorrect = setsEqual(selectedIds, correctIds)
+          isCorrect = setsEqual(selectedIds, correctOptionIds)
         }
       }
 
@@ -118,13 +121,23 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
         marksAwarded = -negativeMarks
       }
 
+      const roundedMarks = round3(marksAwarded)
       score += marksAwarded
 
       await P.AttemptItem.where({ id: item.id }).update({
         selectedOptionIds: selectedIds,
         ...(numericValue !== null ? { numericAnswer: numericValue } : {}),
         isCorrect,
-        marksAwarded: round3(marksAwarded),
+        marksAwarded: roundedMarks,
+      })
+
+      gradedItems.push({
+        questionId: item.questionId,
+        selectedOptionIds: selectedIds,
+        correctOptionIds,
+        isCorrect,
+        marksAwarded: roundedMarks,
+        explanation: snap.explanation ?? null,
       })
     }
 
@@ -150,6 +163,7 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
       correctCount,
       wrongCount,
       skippedCount,
+      items: gradedItems,
     })
   } catch (err) {
     console.error('POST /api/attempts/:attemptId/submit error:', err)

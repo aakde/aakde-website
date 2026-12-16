@@ -1,4 +1,10 @@
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000'
+const rawBase = import.meta.env.VITE_API_URL
+const BASE =
+  rawBase !== undefined
+    ? rawBase.replace(/\/+$/, '')
+    : import.meta.env.DEV
+      ? 'http://localhost:4000'
+      : ''
 
 export class ApiError extends Error {
   constructor(message, status, fieldErrors) {

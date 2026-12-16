@@ -33,7 +33,7 @@ export default function AdminStudents() {
 
     Promise.all([
       api('/admin/students'),
-      api('/sarav/exams').catch(() => ({ exams: [] })),
+      api('/exams').catch(() => ({ exams: [] })),
     ])
       .then(([stuRes, examRes]) => {
         if (!live) return

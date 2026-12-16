@@ -6,16 +6,15 @@
   exam     the id of an exam in exams.js (e.g. 'iss', 'acet')
   topic    groups questions in the result analysis
   answer   index (0-3) of the correct option in `options`
-
-  To add a demo test for another exam, copy the object below, change id / exam / title / questions,
-  and add it to the array. That exam's row in SARAV changes from "Coming soon" to "1 test".
 */
 export const tests = [
   {
     id: 'iss-demo-1',
     exam: 'iss',
-    title: 'ISS Quantitative Mock Test 1 (Demo)',
-    duration: 20, // minutes
+    status: 'PUBLISHED',
+    upcoming: false,
+    title: 'ISS Demo Test',
+    duration: 30, // minutes
     marks: { correct: 1, wrong: 0.25 },
     questions: [
       { id: 'q1', topic: 'Statistics', text: 'The mean of 10 observations is 20. If one observation, 14, is replaced by 34, the new mean is', options: ['20', '21', '22', '24'], answer: 2, explanation: 'The total rises by 34 − 14 = 20. Spread over 10 observations, the mean rises by 2, so it becomes 22.' },
@@ -36,9 +35,11 @@ export const tests = [
   {
     id: 'acet-demo-1',
     exam: 'acet',
+    status: 'DRAFT',
+    upcoming: true,
     title: 'ACET Mock Test 1 (Demo)',
-    duration: 20, // minutes
-    marks: { correct: 1, wrong: 0 }, // ACET has no negative marking
+    duration: 20,
+    marks: { correct: 1, wrong: 0 },
     questions: [
       { id: 'acet1-q1', topic: 'Mathematics', text: 'The sum of the first 20 natural numbers is', options: ['190', '200', '210', '220'], answer: 2, explanation: 'The sum of the first n natural numbers is n(n + 1)/2, so 20 × 21 / 2 = 210.' },
       { id: 'acet1-q2', topic: 'Mathematics', text: 'If log₁₀(x) = 2, the value of x is', options: ['20', '100', '200', '1000'], answer: 1, explanation: 'log₁₀(x) = 2 means x = 10², which is 100.' },
@@ -54,9 +55,11 @@ export const tests = [
   {
     id: 'mba-demo-1',
     exam: 'mba',
+    status: 'DRAFT',
+    upcoming: true,
     title: 'MBA Entrance (CAT-style) Mock Test 1 (Demo)',
     duration: 20,
-    marks: { correct: 3, wrong: 1 }, // CAT marks multiple-choice questions +3 and -1
+    marks: { correct: 3, wrong: 1 },
     questions: [
       { id: 'mba1-q1', topic: 'Quantitative Aptitude', text: 'A train 150 m long passes a pole in 10 seconds. Its speed in km/h is', options: ['45', '54', '60', '72'], answer: 1, explanation: 'Speed = 150 / 10 = 15 m/s. Multiply by 3.6 to get 54 km/h.' },
       { id: 'mba1-q2', topic: 'Quantitative Aptitude', text: 'The ages of A and B are in the ratio 3 : 5 and add up to 40 years. B’s age in years is', options: ['15', '20', '25', '30'], answer: 2, explanation: 'B’s share is 5/8 of 40, which is 25.' },
@@ -72,9 +75,11 @@ export const tests = [
   {
     id: 'set-demo-1',
     exam: 'set',
+    status: 'DRAFT',
+    upcoming: true,
     title: 'MH-SET Paper I Mock Test 1 (Demo)',
     duration: 20,
-    marks: { correct: 2, wrong: 0 }, // MH-SET carries 2 marks per question, no negative marking
+    marks: { correct: 2, wrong: 0 },
     questions: [
       { id: 'set1-q1', topic: 'Teaching Aptitude', text: 'Which of the following is a formative evaluation activity?', options: ['Final board examination', 'Class quiz during a unit', 'Annual result declaration', 'Entrance test'], answer: 1, explanation: 'Formative evaluation takes place during learning, to guide teaching. A class quiz during a unit is an example.' },
       { id: 'set1-q2', topic: 'Teaching Aptitude', text: 'The lecture method is best suited when a teacher wants to', options: ['Develop practical lab skills', 'Present a large amount of information to many learners at once', 'Encourage peer debate in small groups', 'Assess learners one by one'], answer: 1, explanation: 'A lecture reaches many learners efficiently, but it is less suited to practical or interactive goals.' },
@@ -90,9 +95,11 @@ export const tests = [
   {
     id: 'net-demo-1',
     exam: 'net',
+    status: 'DRAFT',
+    upcoming: true,
     title: 'UGC NET Paper 1 Mock Test 1 (Demo)',
     duration: 20,
-    marks: { correct: 2, wrong: 0 }, // UGC NET carries 2 marks per question, no negative marking
+    marks: { correct: 2, wrong: 0 },
     questions: [
       { id: 'net1-q1', topic: 'Teaching Aptitude', text: 'A teacher who invites questions and builds lessons around learners’ own examples is mainly following which approach?', options: ['Teacher-centred', 'Learner-centred', 'Exam-centred', 'Textbook-only'], answer: 1, explanation: 'Building lessons around learners’ questions and examples is a learner-centred approach.' },
       { id: 'net1-q2', topic: 'Teaching Aptitude', text: 'Which of the following is a well-written learning objective?', options: ['Students will understand statistics', 'Students will be able to compute the mean of a data set', 'Students will like mathematics', 'Students will study hard'], answer: 1, explanation: 'A good objective is measurable. Computing a mean can be observed and assessed.' },
@@ -108,9 +115,11 @@ export const tests = [
   {
     id: 'jam-demo-1',
     exam: 'jam',
+    status: 'DRAFT',
+    upcoming: true,
     title: 'IIT JAM Mathematical Statistics Mock Test 1 (Demo)',
     duration: 20,
-    marks: { correct: 1, wrong: 1 / 3 }, // a wrong 1-mark MCQ costs 1/3 mark
+    marks: { correct: 1, wrong: 1 / 3 },
     questions: [
       { id: 'jam1-q1', topic: 'Mathematics', text: 'The value of the limit of (eˣ − 1) / x as x approaches 0 is', options: ['0', '1', 'e', '∞'], answer: 1, explanation: 'This is the derivative of eˣ at x = 0, which is e⁰ = 1.' },
       { id: 'jam1-q2', topic: 'Mathematics', text: 'The determinant of the matrix with rows (1, 2) and (3, 4) is', options: ['−2', '2', '−10', '10'], answer: 0, explanation: 'The determinant is 1 × 4 − 2 × 3 = 4 − 6 = −2.' },
@@ -126,9 +135,11 @@ export const tests = [
   {
     id: 'gate-st-demo-1',
     exam: 'gate-st',
+    status: 'DRAFT',
+    upcoming: true,
     title: 'GATE Statistics (ST) Mock Test 1 (Demo)',
     duration: 20,
-    marks: { correct: 1, wrong: 1 / 3 }, // a wrong 1-mark MCQ costs 1/3 mark
+    marks: { correct: 1, wrong: 1 / 3 },
     questions: [
       { id: 'gst1-q1', topic: 'General Aptitude', text: 'A train covers 90 km in 1.5 hours. At the same speed, how far does it travel in 4 hours?', options: ['200 km', '220 km', '240 km', '260 km'], answer: 2, explanation: 'The speed is 90 / 1.5 = 60 km/h, so in 4 hours it covers 240 km.' },
       { id: 'gst1-q2', topic: 'General Aptitude', text: 'Choose the word that best completes the sentence: The report was so ___ that nobody could find a single error in it.', options: ['flawless', 'careless', 'vague', 'hurried'], answer: 0, explanation: 'A report without errors is flawless.' },
@@ -144,9 +155,11 @@ export const tests = [
   {
     id: 'gate-da-demo-1',
     exam: 'gate-da',
+    status: 'DRAFT',
+    upcoming: true,
     title: 'GATE Data Science and AI (DA) Mock Test 1 (Demo)',
     duration: 20,
-    marks: { correct: 1, wrong: 1 / 3 }, // a wrong 1-mark MCQ costs 1/3 mark
+    marks: { correct: 1, wrong: 1 / 3 },
     questions: [
       { id: 'gda1-q1', topic: 'General Aptitude', text: 'If 20% of a number is 30, the number is', options: ['120', '150', '180', '200'], answer: 1, explanation: 'The number is 30 / 0.20 = 150.' },
       { id: 'gda1-q2', topic: 'Probability and Statistics', text: 'A fair coin is tossed 4 times. The probability of exactly 2 heads is', options: ['1/4', '3/8', '1/2', '5/8'], answer: 1, explanation: 'There are C(4,2) = 6 favourable outcomes out of 2⁴ = 16, so the probability is 6/16 = 3/8.' },

@@ -49,6 +49,7 @@ export default function Instructions({ test, onStart }) {
 
   const { positiveText, negativeText } = formatMarkSummary(blueprintSummary, questions, test)
   const examName = exams.find((e) => e.id === test.exam)?.name ?? test.exam ?? ''
+  const contextLine = [examName, test.paperName].filter(Boolean).join(' · ')
 
   const facts = [
     ['Questions', totalQuestions],
@@ -61,8 +62,8 @@ export default function Instructions({ test, onStart }) {
   return (
     <div className="mx-auto max-w-3xl space-y-10">
       <div>
-        {examName && (
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{examName}</p>
+        {contextLine && (
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{contextLine}</p>
         )}
         <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{test.title}</h1>
       </div>

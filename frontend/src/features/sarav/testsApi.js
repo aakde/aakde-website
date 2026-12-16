@@ -20,9 +20,16 @@ export async function getTest(id) {
         data?.hasBlueprint ||
         data?.blueprintSummary ||
         data?.access === 'PAID' ||
-        /-full-/.test(testId)
+        /-full-/.test(testId) ||
+        /-paper-/.test(testId)
       ) {
-        return { ...data, id: data?.id ?? data?.slug ?? id }
+        return {
+          ...data,
+          id: data?.id ?? data?.slug ?? id,
+          paperId: data?.paperId ?? null,
+          paperSlug: data?.paperSlug ?? null,
+          paperName: data?.paperName ?? null,
+        }
       }
     }
   } catch {
@@ -99,8 +106,11 @@ export async function getMyAttempts() {
     testId: item.testId,
     testSlug: item.testId,
     testTitle: item.testId,
-    examSlug: 'iss',
-    examName: 'ISS',
+    examSlug: item.examSlug ?? 'iss',
+    examName: item.examName ?? 'ISS',
+    paperId: item.paperId ?? null,
+    paperSlug: item.paperSlug ?? null,
+    paperName: item.paperName ?? null,
     status: 'SUBMITTED',
     score: Number(item.score ?? 0),
     maxScore: Number(item.maxScore ?? 0),

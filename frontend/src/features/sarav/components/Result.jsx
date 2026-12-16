@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { DASH } from '../../../components/ui'
 
@@ -66,8 +66,28 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
     ['Time taken', fmtTime(timeTaken ?? 0)],
   ]
 
-  const topics = Object.entries(result.byTopic ?? {})
-  const itemByQuestionId = new Map((result.items ?? []).map((item) => [item.questionId, item]))
+  const itemByQuestionId = useMemo(
+    () => new Map((result.items ?? []).map((item) => [item.questionId, item])),
+    [result.items]
+  )
+
+  const topics = useMemo(() => {
+    if (result.byTopic && Object.keys(result.byTopic).length > 0) {
+      return Object.entries(result.byTopic)
+    }
+
+    const grouped = new Map()
+    for (const q of test.questions ?? []) {
+      const serverItem = itemByQuestionId.get(q.id)
+      const label = serverItem?.topicName || q.topicName || q.topic
+      if (!label) continue
+      const entry = grouped.get(label) ?? { correct: 0, total: 0 }
+      entry.total += 1
+      if (serverItem?.isCorrect) entry.correct += 1
+      grouped.set(label, entry)
+    }
+    return Array.from(grouped.entries())
+  }, [result.byTopic, test.questions, itemByQuestionId])
 
   useEffect(() => {
     const el = containerRef.current
@@ -84,11 +104,13 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
     }
   }, [test, result, responses])
 
+  const subtitle = [test.title, test.paperName].filter(Boolean).join(' · ')
+
   return (
     <div ref={containerRef} className="mx-auto max-w-3xl space-y-12">
       <div>
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-soft">
-          <MathText text={test.title} />
+          <MathText text={subtitle} />
         </p>
         <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Your result</h1>
         <p className="mt-6 font-display text-6xl font-bold tracking-tight text-accent">
@@ -138,11 +160,12 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
             const hasServerKey = correctIds.size > 0
             const hasLocalKey = typeof q.answer === 'number'
             const explanation = serverItem?.explanation ?? q.explanation
+            const topicLabel = serverItem?.topicName || q.topicName || q.topic || ''
 
             return (
               <li key={q.id} className={`border ${DASH} p-6`}>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-soft">
-                  Question {i + 1}{q.topic ? ` · ${q.topic}` : ''}
+                  Question {i + 1}{topicLabel ? ` · ${topicLabel}` : ''}
                 </p>
                 <p className="font-semibold">
                   <MathText text={q.text} />

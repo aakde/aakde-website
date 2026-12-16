@@ -11,11 +11,23 @@ import { canTakeDemo, isLoggedIn } from '../../../lib/access'
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 function isFullBlueprintTest(t) {
-  return Boolean(t?.hasBlueprint || t?.access === 'PAID' || /-full-/.test(String(t?.id ?? '')))
+  return Boolean(
+    t?.hasBlueprint ||
+      t?.access === 'PAID' ||
+      /-full-/.test(String(t?.id ?? '')) ||
+      /-paper-/.test(String(t?.id ?? ''))
+  )
+}
+
+function getPaperButtonLabel(t) {
+  if (t?.paperName) return t.paperName
+  const idStr = String(t?.id ?? '')
+  if (/paper-1/i.test(idStr)) return 'Paper I'
+  if (/paper-2/i.test(idStr)) return 'Paper II'
+  return 'Full test'
 }
 
 export default function MockTests() {
-  // All exams start closed, so the whole list is visible
   const [openId, setOpenId] = useState(null)
   const [testsByExam, setTestsByExam] = useState(() => {
     const grouped = {}
@@ -36,7 +48,7 @@ export default function MockTests() {
           })
           if (!res.ok) return [e.id, null]
           const list = await res.json()
-          return [e.id, Array.isArray(list) && list.length ? list : null]
+          return [e.id, Array.isArray(list) ? list : null]
         } catch {
           return [e.id, null]
         }
@@ -56,7 +68,6 @@ export default function MockTests() {
     }
   }, [])
 
-  // Opening or closing a row changes the page height, so re-measure the scroll animations
   useEffect(() => {
     ScrollTrigger.refresh()
   }, [openId])
@@ -68,17 +79,17 @@ export default function MockTests() {
       <div data-reveal className="mb-10 max-w-2xl">
         <h3 className="text-2xl font-semibold md:text-3xl">Examinations</h3>
         <p className="mt-3 text-soft">
-          Choose an examination to read about it, start its demo test, or launch a full practice test.
+          Choose an examination to read about it, start its demo test, or launch a practice test.
         </p>
       </div>
 
       <ul className={`border-t ${DASH}`}>
         {exams.map((e) => {
           const examTests = testsByExam[e.id] ?? localTests.filter((t) => t.exam === e.id)
-          const demo = examTests.find((t) => !isFullBlueprintTest(t)) ?? examTests[0]
-          const fullTest = examTests.find((t) => isFullBlueprintTest(t))
+          const demo = examTests.find((t) => !isFullBlueprintTest(t))
+          const paperTests = examTests.filter(isFullBlueprintTest)
           const isOpen = openId === e.id
-          const demoLocked = demo && !canTakeDemo(e.id) // free demo already used: ask to sign in
+          const demoLocked = demo && !canTakeDemo(e.id)
 
           return (
             <li key={e.id} data-reveal className={`border-b ${DASH}`}>
@@ -114,18 +125,21 @@ export default function MockTests() {
                   <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.15em] text-soft">Coming soon</span>
                 )}
 
-                {fullTest ? (
-                  <Link
-                    to={loggedIn ? `/sarav/test/${fullTest.id}` : '/login'}
-                    state={loggedIn ? undefined : { from: `/sarav/test/${fullTest.id}`, reason: 'auth-required' }}
-                    aria-label={`Start the full practice test for ${e.name}`}
-                    className="btn shrink-0 border border-main/30 px-4 py-2 text-sm text-main hover:bg-main/10"
-                  >
-                    Full test
-                  </Link>
+                {paperTests.length > 0 ? (
+                  paperTests.map((pt) => (
+                    <Link
+                      key={pt.id}
+                      to={loggedIn ? `/sarav/test/${pt.id}` : '/login'}
+                      state={loggedIn ? undefined : { from: `/sarav/test/${pt.id}`, reason: 'auth-required' }}
+                      aria-label={`Start ${getPaperButtonLabel(pt)} for ${e.name}`}
+                      className="btn shrink-0 border border-main/30 px-4 py-2 text-sm text-main hover:bg-main/10"
+                    >
+                      {getPaperButtonLabel(pt)}
+                    </Link>
+                  ))
                 ) : (
                   <span
-                    aria-label={`Full practice test upcoming for ${e.name}`}
+                    aria-label={`Practice test upcoming for ${e.name}`}
                     className="inline-flex shrink-0 items-center justify-center rounded-full border border-main/20 px-4 py-2 text-xs font-medium text-soft"
                   >
                     Upcoming

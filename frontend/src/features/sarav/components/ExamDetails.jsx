@@ -10,7 +10,7 @@ export default function ExamDetails({ exam }) {
   return (
     <div className="space-y-10">
       <p className="max-w-2xl text-soft">
-        {text || 'Details and mock tests for this examination will be added soon.'}
+        {text || 'Details and mock tests for this examination are marked as upcoming and will be published soon.'}
       </p>
 
       {facts && (

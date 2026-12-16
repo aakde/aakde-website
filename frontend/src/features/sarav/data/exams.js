@@ -4,6 +4,8 @@
   Every field except id and name is optional. A section only appears when its field is filled in,
   so an exam can start with just a name and grow later.
 
+    status   'PUBLISHED' | 'DRAFT'
+    upcoming boolean (true for DRAFT / not-yet-active exams)
     text     short overview paragraph
     facts    [[label, value], ...] shown as "At a glance"
     pattern  { columns: [...], rows: [[...], ...], totals: [[...]], notes: [...] }
@@ -18,10 +20,13 @@ export const exams = [
   {
     id: 'iss',
     name: 'Indian Statistical Service (ISS)',
-    text: 'The ISS is a Group A central service that recruits statisticians for the Government of India. UPSC runs the examination every year, in the same notification as the Indian Economic Service. Statistics decides most of the result, so a strong grounding in the subject matters more than general knowledge.',
+    status: 'PUBLISHED',
+    upcoming: false,
+    text: 'The ISS is a Group A central service that recruits statisticians for the Government of India. UPSC runs the examination every year, in the same notification as the Indian Economic Service. On SARAV, ISS practice tests are configured as 30-minute, 20-question sets partitioned into Paper I and Paper II alongside the demo test.',
     facts: [
       ['Conducted by', 'Union Public Service Commission (UPSC)'],
       ['Notification', 'Issued together with the Indian Economic Service (IES)'],
+      ['SARAV practice format', '30 minutes · 20 questions per paper (Paper I & Paper II) + Demo test'],
       ['Written examination', '1000 marks across six papers'],
       ['Interview (viva voce)', '200 marks'],
       ['Total marks', '1200'],
@@ -44,6 +49,7 @@ export const exams = [
         ['Viva voce', '', '200', ''],
       ],
       notes: [
+        'SARAV ISS practice tests run for 30 minutes with 20 questions scoped to Paper I or Paper II.',
         'Statistics carries 800 of the 1000 written marks.',
         'Statistics I and II each have 80 objective questions to finish in 120 minutes.',
         'Statistics III and IV are written answers, split between short problems and long questions.',
@@ -59,6 +65,7 @@ export const exams = [
       { title: 'Keep English for last', text: 'General English needs the least time, so revise it in the closing stretch.' },
     ],
     faqs: [
+      { q: 'How are ISS practice tests structured on SARAV?', a: 'ISS practice tests run for 30 minutes with 20 blueprint-selected questions separated into Paper I and Paper II, alongside the ISS Demo Test.' },
       { q: 'Do I need a Master’s degree?', a: 'No. A Bachelor’s degree with Statistics, Mathematical Statistics or Applied Statistics as one of the subjects is enough. IES, in contrast, asks for a postgraduate degree.' },
       { q: 'How many papers are there?', a: 'Six: General English, General Studies and four Statistics papers. Statistics I and II are objective, and Statistics III and IV are descriptive.' },
       { q: 'What are the total marks?', a: '1200 in total, made up of 1000 for the written examination and 200 for the viva voce.' },
@@ -71,6 +78,8 @@ export const exams = [
   {
     id: 'jam',
     name: 'IIT JAM (Mathematical Statistics)',
+    status: 'DRAFT',
+    upcoming: true,
     text: 'IIT JAM is the national entrance test for MSc and other postgraduate science programmes at the IITs and other participating institutes. This guide covers the Mathematical Statistics (MS) paper, which is the statistics paper in JAM. One of the IITs conducts the test each year, on a rotating basis.',
     facts: [
       ['Exam covered', 'IIT JAM, Mathematical Statistics (MS) paper'],
@@ -111,12 +120,14 @@ export const exams = [
       { q: 'Is there negative marking?', a: 'Yes, but only for MCQs in Section A. MSQ and NAT questions have none.' },
       { q: 'Do I need a statistics degree to apply?', a: 'Eligibility depends on the subjects and marks in your Bachelor’s degree, and the rules are in the JAM information brochure, so check it before you apply.' },
     ],
-    note: 'These details are indicative and can change every cycle. Check the latest JAM information brochure before you apply.',
+    note: 'This exam is currently in DRAFT / upcoming status on SARAV. Check the latest JAM information brochure before you apply.',
   },
 
   {
     id: 'gate-st',
     name: 'GATE Statistics (ST)',
+    status: 'DRAFT',
+    upcoming: true,
     text: 'GATE is a national test used for admission to postgraduate and doctoral programmes at many institutes, and some organisations also use its scores for recruitment. This guide covers the Statistics (ST) paper. One of the participating institutes, IISc or an IIT, conducts GATE each year on a rotating basis.',
     facts: [
       ['Exam covered', 'GATE Statistics (ST)'],
@@ -158,12 +169,14 @@ export const exams = [
       { q: 'Is there negative marking?', a: 'Yes, for MCQs only. A wrong 1-mark MCQ loses 1/3 mark and a wrong 2-mark MCQ loses 2/3 mark.' },
       { q: 'Is there partial marking in MSQ?', a: 'No. A multiple select question earns marks only if it is answered fully correctly.' },
     ],
-    note: 'These details are indicative and can change every cycle. Check the latest GATE information brochure before you apply.',
+    note: 'This exam is currently in DRAFT / upcoming status on SARAV. Check the latest GATE information brochure before you apply.',
   },
 
   {
     id: 'gate-da',
     name: 'GATE Data Science and AI (DA)',
+    status: 'DRAFT',
+    upcoming: true,
     text: 'GATE DA is the GATE paper for Data Science and Artificial Intelligence. It combines mathematics and statistics foundations with programming, databases, machine learning and AI. The format is the same as the other GATE papers, with the same 100 marks and 3 hours.',
     facts: [
       ['Exam covered', 'GATE Data Science and Artificial Intelligence (DA)'],
@@ -205,12 +218,14 @@ export const exams = [
       { q: 'Is there negative marking?', a: 'Yes, for MCQs only. A wrong 1-mark MCQ loses 1/3 mark and a wrong 2-mark MCQ loses 2/3 mark.' },
       { q: 'Is the format different from GATE ST?', a: 'No. Both papers have 65 questions, 100 marks and 3 hours, and differ only in the subject section.' },
     ],
-    note: 'These details are indicative and can change every cycle. Check the latest GATE information brochure before you apply.',
+    note: 'This exam is currently in DRAFT / upcoming status on SARAV. Check the latest GATE information brochure before you apply.',
   },
 
   {
     id: 'acet',
     name: 'ACET (Actuarial Common Entrance Test)',
+    status: 'DRAFT',
+    upcoming: true,
     text: 'ACET is the entry test for the actuarial profession in India. The Institute of Actuaries of India (IAI) runs it several times a year, and clearing it is the first step towards student membership of the Institute and its actuarial exams. It checks quantitative and reasoning skills across five sections.',
     facts: [
       ['Conducted by', 'Institute of Actuaries of India (IAI)'],
@@ -250,12 +265,14 @@ export const exams = [
       { q: 'Do I need to travel to an exam centre?', a: 'Recent sessions were held online from home with remote proctoring. The format can change, so check the latest IAI notice.' },
       { q: 'How often is ACET held?', a: 'More than once a year. IAI announces the dates on its website.' },
     ],
-    note: 'These details are indicative and can change. Check the latest notice from the Institute of Actuaries of India before you apply.',
+    note: 'This exam is currently in DRAFT / upcoming status on SARAV. Check the latest notice from the Institute of Actuaries of India before you apply.',
   },
 
   {
     id: 'mba',
     name: 'MBA Entrance Examinations',
+    status: 'DRAFT',
+    upcoming: true,
     text: 'Admission to MBA programmes in India runs through several entrance tests. CAT, conducted by the IIMs, is the best known and is accepted by many other business schools. Others such as XAT, NMAT and SNAP differ in pattern, marking and the schools that accept them. This guide uses the CAT pattern as its reference.',
     facts: [
       ['Exam covered', 'CAT (Common Admission Test)'],
@@ -296,12 +313,14 @@ export const exams = [
       { q: 'Is CAT the only MBA entrance exam?', a: 'No. XAT, NMAT, SNAP and several state and university tests also lead to MBA admission, and each school lists the scores it accepts.' },
       { q: 'Will the pattern stay the same every year?', a: 'Not always. The conducting IIM can change the question count or marking, so read the current brochure.' },
     ],
-    note: 'These details are indicative and follow recent CAT papers. Check the latest official CAT brochure before you apply.',
+    note: 'This exam is currently in DRAFT / upcoming status on SARAV. Check the latest official CAT brochure before you apply.',
   },
 
   {
     id: 'set',
     name: 'SET (State Eligibility Test)',
+    status: 'DRAFT',
+    upcoming: true,
     text: 'The State Eligibility Test decides eligibility for the post of Assistant Professor in a state’s universities and colleges. Each state or group of states has its own nodal agency. In Maharashtra and Goa, Savitribai Phule Pune University (SPPU) conducts the MH-SET, and this guide uses it as the reference. Another state’s SET has its own bulletin, so details can differ.',
     facts: [
       ['Exam covered', 'Maharashtra State Eligibility Test (MH-SET)'],
@@ -338,12 +357,14 @@ export const exams = [
       { q: 'Is there negative marking?', a: 'No. Every question carries 2 marks and wrong answers lose nothing.' },
       { q: 'How many papers are there?', a: 'Two, taken in one sitting: Paper I of 100 marks and Paper II of 200 marks.' },
     ],
-    note: 'These details are indicative and can change every cycle. Check the latest SET information bulletin before you apply.',
+    note: 'This exam is currently in DRAFT / upcoming status on SARAV. Check the latest SET information bulletin before you apply.',
   },
 
   {
     id: 'net',
     name: 'NET (National Eligibility Test)',
+    status: 'DRAFT',
+    upcoming: true,
     text: 'UGC NET is conducted by the National Testing Agency (NTA). It decides eligibility for Assistant Professor and for the Junior Research Fellowship across many subjects. Paper I is common to all candidates and Paper II is in your chosen subject. Both are taken together in one continuous 3-hour sitting.',
     facts: [
       ['Conducted by', 'National Testing Agency (NTA)'],
@@ -382,6 +403,6 @@ export const exams = [
       { q: 'How long is the exam?', a: '3 hours in total, without a break between the two papers.' },
       { q: 'In which languages is it held?', a: 'English and Hindi.' },
     ],
-    note: 'These details are indicative and can change every cycle. Check the latest NTA information bulletin before you apply.',
+    note: 'This exam is currently in DRAFT / upcoming status on SARAV. Check the latest NTA information bulletin before you apply.',
   },
 ]

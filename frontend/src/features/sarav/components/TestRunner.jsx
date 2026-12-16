@@ -8,20 +8,17 @@ const ghostBtn = 'btn border border-main/30 text-main hover:bg-main/10'
 function normalizeMathHtml(raw = '') {
   let s = String(raw)
 
-  // 1. Unescape double-escaped delimiters and backslashes
   s = s.split('\\\\(').join('\\(')
   s = s.split('\\\\)').join('\\)')
   s = s.split('\\\\[').join('\\[')
   s = s.split('\\\\]').join('\\]')
   s = s.replace(/\\\\(?=[A-Za-z{}()[\]])/g, '\\')
 
-  // 2. Repair mangled LaTeX commands from stripped control characters (\r, \n)
   s = s.replace(/\\?\s*ight\b/g, '\\right')
   s = s.replace(/(\s|\\)\beq\b/g, '$1\\neq')
   s = s.replace(/(\s|\\)\bho\b/g, '$1\\rho')
   s = s.replace(/(?<![\\A-Za-z])forall(?![A-Za-z])/g, '\\forall')
 
-  // 3. Collapse newlines/carriage returns inside math blocks so LaTeX stays intact
   s = s.replace(/(\\\(|\\\[)([\s\S]*?)(\\\)|\\\])/g, (_, open, body, close) => {
     const cleanBody = body.replace(/[\r\n]+/g, ' ').trim()
     return `${open}${cleanBody}${close}`
@@ -79,7 +76,6 @@ export default function TestRunner({ test, onSubmit }) {
   const questionBoxRef = useRef(null)
 
   const finish = async () => {
-    console.log('finish called, doneRef =', doneRef.current)
     if (doneRef.current) return
     doneRef.current = true
     setSubmitFailed('')
@@ -177,6 +173,7 @@ export default function TestRunner({ test, onSubmit }) {
     { answered: 0, 'answered-marked': 0, marked: 0, 'not-answered': 0, 'not-visited': 0 }
   )
   const answeredTotal = counts.answered + counts['answered-marked']
+  const topicLabel = q.topicName || q.topic || ''
 
   return (
     <div className="flex flex-col">
@@ -208,7 +205,9 @@ export default function TestRunner({ test, onSubmit }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col">
           <div ref={questionBoxRef} className={`question-content min-w-0 border ${DASH} p-4 md:p-5`}>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{q.topic}</p>
+            {topicLabel && (
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{topicLabel}</p>
+            )}
             <h2
               key={`${q.id}-text`}
               style={{ color: '#0f172a' }}

@@ -14,7 +14,8 @@ function isDynamicBlueprintTest(t) {
     t?.hasBlueprint ||
       t?.blueprintSummary ||
       t?.access === 'PAID' ||
-      /-full-/.test(String(t?.id ?? ''))
+      /-full-/.test(String(t?.id ?? '')) ||
+      /-paper-/.test(String(t?.id ?? ''))
   )
 }
 
@@ -83,7 +84,6 @@ export default function TestPage() {
     }
   }, [id])
 
-  // The version of the test the student chose (questions and time come from the URL)
   const query = sp.toString()
   const config = useMemo(() => configFromParams(sp), [query]) // eslint-disable-line react-hooks/exhaustive-deps
   const test = useMemo(() => {
@@ -93,7 +93,7 @@ export default function TestPage() {
       return {
         ...base,
         questions: [],
-        duration: base.duration ?? 120,
+        duration: base.duration ?? 30,
       }
     }
     return buildTest(base, config)
@@ -101,7 +101,7 @@ export default function TestPage() {
 
   const [step, setStep] = useState('instructions')
   const [outcome, setOutcome] = useState(null)
-  const [round, setRound] = useState(0) // changes on every attempt so the test starts fresh
+  const [round, setRound] = useState(0)
 
   if (base === undefined) {
     return (
@@ -131,7 +131,6 @@ export default function TestPage() {
   const submit = async (responses, timeTaken) => {
     setSubmitError('')
 
-    // Server-graded tests (with an attemptId) have no answer key in the browser
     let localResult = {}
     if (!attemptId) {
       try {
@@ -175,8 +174,15 @@ export default function TestPage() {
       await saveAttempt({
         attemptId: attemptId ?? undefined,
         testId: test.id,
+        examSlug: test.exam ?? 'iss',
+        paperId: test.paperId ?? null,
+        paperSlug: test.paperSlug ?? null,
+        paperName: test.paperName ?? null,
         score: finalResult.score,
         maxScore: finalResult.maxScore,
+        correctCount: finalResult.correctCount,
+        wrongCount: finalResult.wrongCount,
+        skippedCount: finalResult.skippedCount,
         timeTaken,
         date: new Date().toISOString(),
       })
@@ -220,7 +226,7 @@ export default function TestPage() {
       return
     }
 
-    if (!isLoggedIn()) markFreeDemoUsed(test.exam) // the free chance is used when the test begins
+    if (!isLoggedIn()) markFreeDemoUsed(test.exam)
     setStep('running')
     window.scrollTo({ top: 0 })
   }

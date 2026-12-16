@@ -24,6 +24,10 @@
       "model": "Order",
       "namespace": "public"
     },
+    "Paper": {
+      "model": "Paper",
+      "namespace": "public"
+    },
     "PaymentEvent": {
       "model": "PaymentEvent",
       "namespace": "public"
@@ -686,6 +690,36 @@
               }
             },
             "relations": {
+              "papers": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "examId"
+                  ]
+                },
+                "to": {
+                  "model": "Paper",
+                  "namespace": "public"
+                }
+              },
+              "questions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "examId"
+                  ]
+                },
+                "to": {
+                  "model": "Question",
+                  "namespace": "public"
+                }
+              },
               "tests": {
                 "cardinality": "1:N",
                 "on": {
@@ -938,6 +972,114 @@
               "table": "Order"
             }
           },
+          "Paper": {
+            "fields": {
+              "examId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "slug": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sortOrder": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "exam": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "examId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Exam",
+                  "namespace": "public"
+                }
+              },
+              "questions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paperId"
+                  ]
+                },
+                "to": {
+                  "model": "Question",
+                  "namespace": "public"
+                }
+              },
+              "tests": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paperId"
+                  ]
+                },
+                "to": {
+                  "model": "Test",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "examId": {
+                  "column": "examId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "slug": {
+                  "column": "slug"
+                },
+                "sortOrder": {
+                  "column": "sortOrder"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Paper"
+            }
+          },
           "PaymentEvent": {
             "fields": {
               "id": {
@@ -1047,6 +1189,13 @@
                   }
                 }
               },
+              "examId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "explanation": {
                 "nullable": true,
                 "type": {
@@ -1081,6 +1230,13 @@
                     "precision": 18,
                     "scale": 6
                   }
+                }
+              },
+              "paperId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "status": {
@@ -1129,6 +1285,22 @@
               }
             },
             "relations": {
+              "exam": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "examId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Exam",
+                  "namespace": "public"
+                }
+              },
               "inTests": {
                 "cardinality": "1:N",
                 "on": {
@@ -1174,6 +1346,22 @@
                   "namespace": "public"
                 }
               },
+              "paper": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "paperId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Paper",
+                  "namespace": "public"
+                }
+              },
               "topic": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -1199,6 +1387,9 @@
                 "difficulty": {
                   "column": "difficulty"
                 },
+                "examId": {
+                  "column": "examId"
+                },
                 "explanation": {
                   "column": "explanation"
                 },
@@ -1210,6 +1401,9 @@
                 },
                 "numericTolerance": {
                   "column": "numericTolerance"
+                },
+                "paperId": {
+                  "column": "paperId"
                 },
                 "status": {
                   "column": "status"
@@ -1511,6 +1705,13 @@
                   "kind": "scalar"
                 }
               },
+              "paperId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "priceInPaise": {
                 "nullable": false,
                 "type": {
@@ -1600,6 +1801,22 @@
                   "namespace": "public"
                 }
               },
+              "paper": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "paperId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Paper",
+                  "namespace": "public"
+                }
+              },
               "questions": {
                 "cardinality": "1:N",
                 "on": {
@@ -1641,6 +1858,9 @@
                 },
                 "instructions": {
                   "column": "instructions"
+                },
+                "paperId": {
+                  "column": "paperId"
                 },
                 "priceInPaise": {
                   "column": "priceInPaise"
@@ -3002,6 +3222,85 @@
               },
               "uniques": []
             },
+            "Paper": {
+              "columns": {
+                "examId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "slug": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "sortOrder": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Paper_examId_idx"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "examId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Paper"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Exam"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "examId"
+                  ],
+                  "name": "Paper_examId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "examId",
+                    "slug"
+                  ],
+                  "name": "Paper_examId_slug_key",
+                  "unique": true
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "PaymentEvent": {
               "columns": {
                 "id": {
@@ -3100,6 +3399,11 @@
                     "plane": "storage"
                   }
                 },
+                "examId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "explanation": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -3127,6 +3431,11 @@
                     "precision": 18,
                     "scale": 6
                   }
+                },
+                "paperId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "status": {
                   "codecId": "pg/enum@1",
@@ -3186,6 +3495,45 @@
               "foreignKeys": [
                 {
                   "index": {
+                    "name": "Question_examId_paperId_status_idx"
+                  },
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "examId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Question"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Exam"
+                  }
+                },
+                {
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "paperId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Question"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Paper"
+                  }
+                },
+                {
+                  "index": {
                     "name": "Question_topicId_status_idx"
                   },
                   "onDelete": "restrict",
@@ -3207,6 +3555,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "examId",
+                    "paperId",
+                    "status"
+                  ],
+                  "name": "Question_examId_paperId_status_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "topicId",
@@ -3480,6 +3837,11 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "paperId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "priceInPaise": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -3546,6 +3908,24 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "Exam"
+                  }
+                },
+                {
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "paperId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Test"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Paper"
                   }
                 }
               ],
@@ -4055,10 +4435,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "205651788e33975fd80650aabcaa9e90356342dd25d885eded93395b190c49ea"
+    "storageHash": "8c1e77c8e3e7555e40ed4059a7703d32ba034ff60fb6d1183eeda7d43b157ab5"
   },
   "execution": {
-    "executionHash": "ce5c3591299a2db5153f0a9e998b3ed003215e0897cced23dc2261c51e0528e0",
+    "executionHash": "964be5753e8469a00d18ee542a32a091166308fcdeb5b32fe44f8f60183ffb61",
     "mutations": {
       "defaults": [
         {
@@ -4127,6 +4507,17 @@
           },
           "ref": {
             "entry": "Order",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Paper",
             "field": "id",
             "namespace": "public"
           }

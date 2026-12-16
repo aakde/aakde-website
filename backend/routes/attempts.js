@@ -59,9 +59,11 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
       })
     }
 
-    const items = await P.AttemptItem.where({ attemptId })
-      .orderBy((item) => item.position.asc())
-      .all()
+    const [items, allTopics] = await Promise.all([
+      P.AttemptItem.where({ attemptId }).orderBy((item) => item.position.asc()).all(),
+      P.Topic.all(),
+    ])
+    const topicById = new Map(allTopics.map((t) => [t.id, t]))
 
     let score = 0
     let maxScore = 0
@@ -131,9 +133,15 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
         marksAwarded: roundedMarks,
       })
 
+      const topicId = snap.topicId ?? null
+      const topic = topicId ? topicById.get(topicId) ?? null : null
+
       gradedItems.push({
         questionId: item.questionId,
+        topicId,
+        topicName: topic?.name ?? topicId,
         selectedOptionIds: selectedIds,
+        numericAnswer: numericValue,
         correctOptionIds,
         isCorrect,
         marksAwarded: roundedMarks,
@@ -171,7 +179,7 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
   }
 })
 
-// GET /api/attempts/me -> list current user's attempts with test & exam metadata
+// GET /api/attempts/me -> list current user's attempts with test, paper & exam metadata
 router.get('/attempts/me', requireAuth, async (req, res) => {
   try {
     const userId = req.user.id
@@ -179,14 +187,19 @@ router.get('/attempts/me', requireAuth, async (req, res) => {
       .orderBy((a) => a.startedAt.desc())
       .all()
 
-    const allTests = await P.Test.all()
-    const allExams = await P.Exam.all()
+    const [allTests, allExams, allPapers] = await Promise.all([
+      P.Test.all(),
+      P.Exam.all(),
+      P.Paper.all(),
+    ])
     const testById = new Map(allTests.map((t) => [t.id, t]))
     const examById = new Map(allExams.map((e) => [e.id, e]))
+    const paperById = new Map(allPapers.map((p) => [p.id, p]))
 
     const records = attempts.map((att) => {
       const test = testById.get(att.testId)
       const exam = test ? examById.get(test.examId) : null
+      const paper = test?.paperId ? paperById.get(test.paperId) ?? null : null
       return {
         id: att.id,
         testId: att.testId,
@@ -194,6 +207,9 @@ router.get('/attempts/me', requireAuth, async (req, res) => {
         testTitle: test?.title ?? 'Practice Test',
         examSlug: exam?.slug ?? null,
         examName: exam?.name ?? (exam?.slug ? exam.slug.toUpperCase() : 'General'),
+        paperId: test?.paperId ?? null,
+        paperSlug: paper?.slug ?? null,
+        paperName: paper?.name ?? null,
         status: att.status,
         score: round3(att.score ?? 0),
         maxScore: round3(att.maxScore ?? 0),

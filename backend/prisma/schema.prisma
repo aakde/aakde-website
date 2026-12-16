@@ -93,7 +93,24 @@ model Exam {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
+  papers    Paper[]
+  questions Question[]
   tests Test[]
+}
+
+model Paper {
+  id        String @id @default(cuid())
+  examId    String
+  slug      String
+  name      String
+  sortOrder Int    @default(0)
+
+  exam      Exam       @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questions Question[]
+  tests     Test[]
+
+  @@unique([examId, slug])
+  @@index([examId])
 }
 
 // Subject and topic names. A topic can sit inside a parent, e.g. Statistics > Estimation.
@@ -128,26 +145,32 @@ enum Difficulty {
   HARD
 }
 
-model Question {
+
+  model Question {
   id               String         @id @default(cuid())
+  examId           String?
+  paperId          String?
   topicId          String
   type             QuestionType   @default(SINGLE_CHOICE)
-  text             String // plain text or LaTeX for formulas
+  text             String
   explanation      String?
   difficulty       Difficulty     @default(MEDIUM)
-  numericAnswer    Decimal?       @db.Decimal(18, 6) // for NUMERICAL questions
+  numericAnswer    Decimal?       @db.Decimal(18, 6)
   numericTolerance Decimal?       @db.Decimal(18, 6)
   status           QuestionStatus @default(DRAFT)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
+  exam    Exam?            @relation(fields: [examId], references: [id])
+  paper   Paper?           @relation(fields: [paperId], references: [id])
   topic   Topic            @relation(fields: [topicId], references: [id])
   options QuestionOption[]
   inTests TestQuestion[]
   items   AttemptItem[]
 
+  @@index([examId, paperId, status])
   @@index([topicId, status])
-}
+} 
 
 model QuestionOption {
   id         String  @id @default(cuid())
@@ -169,6 +192,7 @@ enum TestAccess {
 model Test {
   id              String        @id @default(cuid())
   examId          String
+  paperId         String?
   slug            String        @unique // used in the URL: /sarav/test/<slug>
   title           String
   access          TestAccess    @default(PAID)
@@ -182,6 +206,7 @@ model Test {
   updatedAt       DateTime      @updatedAt
 
   exam      Exam           @relation(fields: [examId], references: [id])
+  paper    Paper?         @relation(fields: [paperId], references: [id])
   questions TestQuestion[]
   attempts  Attempt[]
   orders    Order[]

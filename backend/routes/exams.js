@@ -93,6 +93,21 @@ function isDemoTestRecord(test) {
   return test.access === 'DEMO'
 }
 
+function matchesTestPaper(question, test, paperById) {
+  if (!test?.paperId) return true
+  if (question.paperId === test.paperId) return true
+
+  const testPaperSlug = paperById.get(test.paperId)?.slug ?? null
+  const questionPaperSlug = question.paperId ? paperById.get(question.paperId)?.slug ?? null : null
+  return Boolean(testPaperSlug && questionPaperSlug && testPaperSlug === questionPaperSlug)
+}
+
+function matchesTestExam(question, test) {
+  if (!test?.examId) return true
+  if (!question.examId) return false
+  return question.examId === test.examId
+}
+
 // GET /api/exams -> all published exams
 router.get('/exams', async (_req, res) => {
   const exams = await P.Exam.where({ status: 'PUBLISHED' })
@@ -115,9 +130,13 @@ router.get('/exams/:slug/tests', async (req, res) => {
     return res.status(404).json({ error: 'Exam not found' })
   }
 
-  const tests = await P.Test.where({ examId: exam.id, status: 'PUBLISHED' })
-    .orderBy((t) => t.createdAt.asc())
-    .all()
+  const [tests, papers] = await Promise.all([
+    P.Test.where({ examId: exam.id, status: 'PUBLISHED' })
+      .orderBy((t) => t.createdAt.asc())
+      .all(),
+    P.Paper.all(),
+  ])
+  const paperById = new Map(papers.map((p) => [p.id, p]))
 
   const result = []
   for (const t of tests) {
@@ -126,9 +145,14 @@ router.get('/exams/:slug/tests', async (req, res) => {
     const { total } = await P.TestQuestion.where({ testId: t.id }).aggregate((agg) => ({
       total: agg.count(),
     }))
+    const paper = t.paperId ? paperById.get(t.paperId) : null
+
     result.push({
       id: t.slug,
       exam: exam.slug,
+      paperId: t.paperId ?? null,
+      paperSlug: paper?.slug ?? null,
+      paperName: paper?.name ?? null,
       title: t.title,
       duration: t.durationMinutes,
       access: t.access,
@@ -148,11 +172,11 @@ router.get('/tests/:slug', async (req, res) => {
     return res.status(404).json({ error: 'Test not found' })
   }
 
-  const exam = await P.Exam.where({ id: test.examId }).first()
-
-  const links = await P.TestQuestion.where({ testId: test.id })
-    .orderBy((l) => l.position.asc())
-    .all()
+  const [exam, paper, links] = await Promise.all([
+    P.Exam.where({ id: test.examId }).first(),
+    test.paperId ? P.Paper.where({ id: test.paperId }).first() : Promise.resolve(null),
+    P.TestQuestion.where({ testId: test.id }).orderBy((l) => l.position.asc()).all(),
+  ])
 
   const questions = (
     await Promise.all(
@@ -182,6 +206,9 @@ router.get('/tests/:slug', async (req, res) => {
   res.json({
     id: test.slug,
     exam: exam?.slug ?? null,
+    paperId: test.paperId ?? null,
+    paperSlug: paper?.slug ?? null,
+    paperName: paper?.name ?? null,
     access: test.access,
     title: test.title,
     duration: test.durationMinutes,
@@ -203,7 +230,11 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Test not found' })
     }
 
-    const exam = await P.Exam.where({ id: test.examId }).first()
+    const [exam, paper] = await Promise.all([
+      P.Exam.where({ id: test.examId }).first(),
+      test.paperId ? P.Paper.where({ id: test.paperId }).first() : Promise.resolve(null),
+    ])
+
     const blueprint = Array.isArray(test.blueprint) ? test.blueprint : null
     const isDemo = isDemoTestRecord(test)
 
@@ -228,6 +259,9 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         expiresAt: activeAttempt.expiresAt,
         id: test.slug,
         exam: exam?.slug ?? null,
+        paperId: test.paperId ?? null,
+        paperSlug: paper?.slug ?? null,
+        paperName: paper?.name ?? null,
         access: test.access,
         title: test.title,
         duration: test.durationMinutes,
@@ -297,11 +331,15 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         }
       }
 
-      const allPublished = await P.Question.where({ status: 'PUBLISHED' })
-        .include('options', (o) => o.orderBy((x) => x.position.asc()))
-        .all()
+      const [allPublished, allTopics, allPapers] = await Promise.all([
+        P.Question.where({ status: 'PUBLISHED' })
+          .include('options', (o) => o.orderBy((x) => x.position.asc()))
+          .all(),
+        P.Topic.all(),
+        P.Paper.all(),
+      ])
 
-      const allTopics = await P.Topic.all()
+      const paperById = new Map(allPapers.map((p) => [p.id, p]))
       const childrenByParent = new Map()
       for (const t of allTopics) {
         if (!t.parentId) continue
@@ -322,7 +360,11 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         }
 
         const availablePool = allPublished.filter(
-          (q) => topicSet.has(q.topicId) && !pickedInThisTest.has(q.id)
+          (q) =>
+            !pickedInThisTest.has(q.id) &&
+            matchesTestExam(q, test) &&
+            matchesTestPaper(q, test, paperById) &&
+            topicSet.has(q.topicId)
         )
 
         const unseenPool = shuffleInPlace(
@@ -347,6 +389,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
           return res.status(409).json({
             error: 'INSUFFICIENT_QUESTIONS',
             bucket: bucket.label ?? baseIds.join(','),
+            paperId: test.paperId ?? null,
             required: needed,
             available: chosen.length,
           })
@@ -391,6 +434,9 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         snapshot: {
           text: question.text,
           type: question.type,
+          topicId: question.topicId ?? null,
+          examId: question.examId ?? null,
+          paperId: question.paperId ?? null,
           explanation: question.explanation ?? null,
           numericAnswer: question.numericAnswer ?? null,
           numericTolerance: question.numericTolerance ?? null,
@@ -412,6 +458,9 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       expiresAt,
       id: test.slug,
       exam: exam?.slug ?? null,
+      paperId: test.paperId ?? null,
+      paperSlug: paper?.slug ?? null,
+      paperName: paper?.name ?? null,
       access: test.access,
       title: test.title,
       duration: test.durationMinutes,

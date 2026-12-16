@@ -76,6 +76,17 @@ function validateQuestionPayload(body, { partial = false, existing = null } = {}
     else data.topicId = topicId
   }
 
+  if (!partial || body.examId !== undefined) {
+    const rawExamId = body.examId === null || body.examId === '' ? null : String(body.examId).trim()
+    data.examId = rawExamId
+  }
+
+  if (!partial || body.paperId !== undefined) {
+    const rawPaperId =
+      body.paperId === null || body.paperId === '' ? null : String(body.paperId).trim()
+    data.paperId = rawPaperId
+  }
+
   const normalizedExistingType = normalizeQuestionType(existing?.type, 'SINGLE_CHOICE')
   const nextType =
     body.type !== undefined
@@ -179,14 +190,18 @@ function buildTopicAncestorsMap(topics = []) {
 }
 
 async function loadExamContext(topics = []) {
-  const [allExams, allTests, allLinks] = await Promise.all([
+  const [allExams, allPapers, allTests, allLinks] = await Promise.all([
     P.Exam.orderBy((e) => e.sortOrder.asc()).all(),
+    P.Paper.all(),
     P.Test.all(),
     P.TestQuestion.all(),
   ])
 
   const examById = new Map(
     allExams.map((e) => [e.id, { id: e.id, slug: e.slug, name: e.name }])
+  )
+  const paperById = new Map(
+    allPapers.map((p) => [p.id, { id: p.id, slug: p.slug, name: p.name, examId: p.examId }])
   )
   const testById = new Map(allTests.map((t) => [t.id, t]))
 
@@ -217,6 +232,10 @@ async function loadExamContext(topics = []) {
 
   const getExamsForQuestion = (question) => {
     const merged = new Map()
+    if (question.examId && examById.has(question.examId)) {
+      const directExam = examById.get(question.examId)
+      merged.set(directExam.id, directExam)
+    }
     for (const [eid, exam] of directExamsByQuestion.get(question.id) ?? []) {
       merged.set(eid, exam)
     }
@@ -230,17 +249,20 @@ async function loadExamContext(topics = []) {
 
   return {
     exams: allExams.map((e) => ({ id: e.id, slug: e.slug, name: e.name })),
+    papers: allPapers.map((p) => ({ id: p.id, slug: p.slug, name: p.name, examId: p.examId })),
+    paperById,
     getExamsForQuestion,
   }
 }
 
-// GET /api/admin/questions -> list questions, topics, exams, and options
-// GET /api/admin/questions?q=...&topicId=...&examId=...&page=1&limit=15
+// GET /api/admin/questions -> list questions, topics, exams, papers, and options
+// GET /api/admin/questions?q=...&topicId=...&examId=...&paperId=...&page=1&limit=15
 router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) => {
   try {
     const search = String(req.query.q ?? '').trim().toLowerCase()
     const topicId = String(req.query.topicId ?? '').trim()
     const examId = String(req.query.examId ?? '').trim()
+    const paperId = String(req.query.paperId ?? '').trim()
     const status = normalizeQuestionStatus(req.query.status, '')
     const page = Math.max(1, Number.parseInt(req.query.page ?? '1', 10) || 1)
     const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit ?? '15', 10) || 15))
@@ -251,7 +273,7 @@ router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) =
       P.QuestionOption.orderBy((o) => o.position.asc()).all(),
     ])
 
-    const { exams, getExamsForQuestion } = await loadExamContext(topics)
+    const { exams, papers, paperById, getExamsForQuestion } = await loadExamContext(topics)
     const topicMap = new Map(topics.map((t) => [t.id, t]))
     const optionsByQuestion = new Map()
     for (const opt of options) {
@@ -262,9 +284,12 @@ router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) =
 
     const enrichedAll = questions.map((q) => {
       const linkedExams = getExamsForQuestion(q)
+      const paper = q.paperId ? paperById.get(q.paperId) ?? null : null
       return {
         ...q,
         topicName: topicMap.get(q.topicId)?.name ?? q.topicId,
+        paperSlug: paper?.slug ?? null,
+        paperName: paper?.name ?? null,
         exams: linkedExams,
         examNames: linkedExams.map((e) => e.name),
       }
@@ -272,16 +297,21 @@ router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) =
 
     const filteredAll = enrichedAll.filter((q) => {
       if (topicId && q.topicId !== topicId) return false
-      if (examId && !q.exams.some((e) => e.id === examId || e.slug === examId)) return false
+      if (examId && q.examId !== examId && !q.exams.some((e) => e.id === examId || e.slug === examId)) {
+        return false
+      }
+      if (paperId && q.paperId !== paperId && q.paperSlug !== paperId) return false
       if (status && ALLOWED_STATUS.has(status) && q.status !== status) return false
       if (search) {
         const tName = String(q.topicName ?? '').toLowerCase()
         const eNames = q.examNames.join(' ').toLowerCase()
+        const pName = String(q.paperName ?? '').toLowerCase()
         const qText = String(q.text ?? '').toLowerCase()
         if (
           !qText.includes(search) &&
           !tName.includes(search) &&
           !eNames.includes(search) &&
+          !pName.includes(search) &&
           !q.id.toLowerCase().includes(search)
         ) {
           return false
@@ -297,7 +327,7 @@ router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) =
       options: optionsByQuestion.get(q.id) ?? [],
     }))
 
-    res.json({ questions: paged, topics, exams, total, page, limit })
+    res.json({ questions: paged, topics, exams, papers, total, page, limit })
   } catch (err) {
     console.error('GET /api/admin/questions error:', err)
     res.status(500).json({ error: 'Failed to load questions' })
@@ -355,13 +385,16 @@ router.post('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) 
     }
 
     const allTopics = await P.Topic.all()
-    const { getExamsForQuestion } = await loadExamContext(allTopics)
+    const { paperById, getExamsForQuestion } = await loadExamContext(allTopics)
     const linkedExams = getExamsForQuestion(created)
+    const paper = created.paperId ? paperById.get(created.paperId) ?? null : null
 
     res.status(201).json({
       question: {
         ...created,
         topicName: topic.name,
+        paperSlug: paper?.slug ?? null,
+        paperName: paper?.name ?? null,
         exams: linkedExams,
         examNames: linkedExams.map((e) => e.name),
         options,
@@ -461,14 +494,17 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
       P.Topic.where({ id: effectiveTopicId }).first(),
       P.Topic.all(),
     ])
-    const { getExamsForQuestion } = await loadExamContext(allTopics)
+    const { paperById, getExamsForQuestion } = await loadExamContext(allTopics)
     const mergedQuestion = updated ?? { ...existing, ...data }
     const linkedExams = getExamsForQuestion(mergedQuestion)
+    const paper = mergedQuestion.paperId ? paperById.get(mergedQuestion.paperId) ?? null : null
 
     res.json({
       question: {
         ...mergedQuestion,
         topicName: topicRecord?.name ?? effectiveTopicId,
+        paperSlug: paper?.slug ?? null,
+        paperName: paper?.name ?? null,
         exams: linkedExams,
         examNames: linkedExams.map((e) => e.name),
         options: finalOptions,

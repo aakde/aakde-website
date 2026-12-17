@@ -15,6 +15,11 @@ function validate(f) {
   return e
 }
 
+function redirectAfterAuth(navigate, state, user) {
+  const isStaff = ['ADMIN', 'STAFF'].includes(user.role)
+  navigate(state?.from ?? (isStaff ? '/admin' : '/'), { replace: true })
+}
+
 export default function Login() {
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -36,7 +41,7 @@ export default function Login() {
       await api('/auth/resend-otp', { method: 'POST', body: { email } })
       setResetMsg('We sent you a new code.')
     } catch (err) {
-      setResetError(err?.payload?.error || 'Could not send the code.')
+      setResetError(err?.payload?.error || err?.message || 'Could not send the code.')
     }
   }
 
@@ -50,9 +55,9 @@ export default function Login() {
         body: { email: resetEmail, otp },
       })
       signIn(user)
-      navigate(state?.from ?? '/', { replace: true })
+      redirectAfterAuth(navigate, state, user)
     } catch (err) {
-      setResetError(err?.payload?.error || 'Could not verify code.')
+      setResetError(err?.payload?.error || err?.message || 'Could not verify code.')
     } finally {
       setResetBusy(false)
     }
@@ -65,10 +70,11 @@ export default function Login() {
         body: { email: f.email, password: f.password },
       })
       signIn(user)
-      const isStaff = ['ADMIN', 'STAFF'].includes(user.role)
-      navigate(state?.from ?? (isStaff ? '/admin' : '/'), { replace: true })
+      redirectAfterAuth(navigate, state, user)
     } catch (err) {
-      if (!err?.payload?.requiresVerification) throw err
+      const needsVerification =
+        err?.payload?.requiresVerification || err?.message === 'Please verify your email first.'
+      if (!needsVerification) throw err
       const email = f.email.trim().toLowerCase()
       setResetEmail(email)
       setOtp('')

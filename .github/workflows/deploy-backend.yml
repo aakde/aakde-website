@@ -29,6 +29,3 @@ jobs:
             **/.env*
             **/node_modules/**
             **/.git/**
-            **/prisma/**
-            **/migrations/**
-            **/tmp/**

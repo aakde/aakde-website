@@ -152,9 +152,10 @@ export default function Login() {
             aria-label="Verification code"
             inputMode="numeric"
             autoComplete="one-time-code"
+            placeholder="123456"
             value={otp}
             onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            className="w-full rounded border border-main/30 bg-paper px-3.5 py-2.5 tracking-[0.25em]"
+            className="w-full rounded border border-main/30 bg-paper px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 tracking-[0.25em]"
           />
           {resetMsg && <p role="status" className="text-sm text-soft">{resetMsg}</p>}
           {resetError && <p role="alert" className="font-medium text-danger">{resetError}</p>}
@@ -242,7 +243,7 @@ export default function Login() {
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="123456"
-              className="w-full rounded border border-main/30 bg-paper px-3.5 py-2.5 text-base tracking-[0.25em]"
+              className="w-full rounded border border-main/30 bg-paper px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 tracking-[0.25em]"
             />
           </div>
           <div>

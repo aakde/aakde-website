@@ -202,7 +202,10 @@ export default function TestPage() {
   const start = async () => {
     setStartError('')
     setSubmitError('')
-    if (isDynamicBlueprintTest(test)) {
+
+    const needsServerAttempt = isDynamicBlueprintTest(test) || isLoggedIn()
+
+    if (needsServerAttempt) {
       if (!isLoggedIn()) {
         navigate('/login', { replace: true, state: { from: location.pathname, reason: 'auth-required' } })
         return

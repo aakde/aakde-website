@@ -26,6 +26,7 @@ function normalizeMathHtml(raw = '') {
   return s
 }
 
+
 function MathText({ text }) {
   const lines = normalizeMathHtml(text).split(/<br\s*\/?>/i)
   return (
@@ -46,6 +47,58 @@ function getOptionText(opt) {
 
 function getOptionId(opt, index) {
   return typeof opt === 'string' ? index : opt?.id ?? index
+}
+
+function resolveCorrectSet(q, serverItem, options) {
+  const set = new Set()
+
+  if (Array.isArray(serverItem?.correctOptionIds) && serverItem.correctOptionIds.length > 0) {
+    for (const id of serverItem.correctOptionIds) {
+      set.add(String(id))
+      const idx = options.findIndex((opt, j) => String(getOptionId(opt, j)) === String(id))
+      if (idx >= 0) set.add(`idx:${idx}`)
+    }
+    return set
+  }
+
+  const rawAnswer =
+    serverItem?.correctOptionIndex ??
+    serverItem?.correctIndex ??
+    q?.correctOptionIndex ??
+    q?.correctIndex ??
+    q?.answer
+
+  if (rawAnswer === undefined || rawAnswer === null || rawAnswer === '') {
+    return set
+  }
+
+  if (typeof rawAnswer === 'number') {
+    set.add(`idx:${rawAnswer}`)
+    if (options[rawAnswer] !== undefined) {
+      set.add(String(getOptionId(options[rawAnswer], rawAnswer)))
+    }
+    return set
+  }
+
+  const str = String(rawAnswer).trim()
+  const letterIdx = /^[A-Da-d]$/.test(str) ? str.toUpperCase().charCodeAt(0) - 65 : -1
+  if (letterIdx >= 0 && letterIdx < options.length) {
+    set.add(`idx:${letterIdx}`)
+    set.add(String(getOptionId(options[letterIdx], letterIdx)))
+    return set
+  }
+
+  set.add(str)
+  const matchedIdx = options.findIndex((opt, j) => {
+    const idMatch = String(getOptionId(opt, j)) === str
+    const textMatch = typeof opt === 'object' && opt !== null && String(opt.text ?? '') === str
+    return idMatch || textMatch
+  })
+  if (matchedIdx >= 0) {
+    set.add(`idx:${matchedIdx}`)
+  }
+
+  return set
 }
 
 export default function Result({ test, result, responses, timeTaken, onRetake }) {
@@ -73,7 +126,9 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
 
   const topics = useMemo(() => {
     if (result.byTopic && Object.keys(result.byTopic).length > 0) {
-      return Object.entries(result.byTopic)
+      return Object.entries(result.byTopic).filter(
+        ([topic]) => topic && topic !== 'undefined' && topic !== 'null'
+      )
     }
 
     const grouped = new Map()
@@ -156,11 +211,15 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
             const given = responses?.[q.id]?.answer
             const hasAnswer = given !== undefined && given !== null && given !== ''
             const serverItem = itemByQuestionId.get(q.id)
-            const correctIds = new Set((serverItem?.correctOptionIds ?? []).map(String))
-            const hasServerKey = correctIds.size > 0
-            const hasLocalKey = typeof q.answer === 'number'
             const explanation = serverItem?.explanation ?? q.explanation
             const topicLabel = serverItem?.topicName || q.topicName || q.topic || ''
+            const testOptions = q.options ?? []
+            const correctSet = resolveCorrectSet(q, serverItem, testOptions)
+            const hasAnswerKey = correctSet.size > 0 || typeof serverItem?.isCorrect === 'boolean'
+            const pickedIndex =
+              typeof given === 'number'
+                ? given
+                : testOptions.findIndex((opt, j) => String(getOptionId(opt, j)) === String(given))
 
             return (
               <li key={q.id} className={`border ${DASH} p-6`}>
@@ -171,13 +230,14 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
                   <MathText text={q.text} />
                 </p>
                 <ul className="mt-4 grid gap-2 text-sm">
-                  {(q.options ?? []).map((opt, j) => {
+                  {testOptions.map((opt, j) => {
                     const optId = getOptionId(opt, j)
-                    const isPicked = given === optId || given === j
-                    const isCorrect = hasServerKey
-                      ? correctIds.has(String(optId))
-                      : hasLocalKey && j === q.answer
-                    const isWrongPick = (hasServerKey || hasLocalKey) && isPicked && !isCorrect
+                    const isPicked = pickedIndex === j || (hasAnswer && String(optId) === String(given))
+                    const isCorrect =
+                      correctSet.has(String(optId)) ||
+                      correctSet.has(`idx:${j}`) ||
+                      (typeof serverItem?.isCorrect === 'boolean' && serverItem.isCorrect && isPicked)
+                    const isWrongPick = hasAnswerKey && isPicked && !isCorrect
 
                     return (
                       <li
@@ -195,7 +255,7 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
                         {String.fromCharCode(65 + j)}. <MathText text={getOptionText(opt)} />
                         {isCorrect && ' (correct answer)'}
                         {isWrongPick && ' (your answer)'}
-                        {!hasServerKey && !hasLocalKey && isPicked && ' (selected)'}
+                        {!hasAnswerKey && isPicked && ' (selected)'}
                       </li>
                     )
                   })}

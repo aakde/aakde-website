@@ -14,7 +14,9 @@ function fmtScore(n) {
 
 function fmtDate(value) {
   if (!value) return '-'
-  const d = new Date(value)
+  const text = String(value).replace(' ', 'T')
+  const hasZone = /(Z|[+-]\d{2}(:?\d{2})?)$/i.test(text.slice(10))
+  const d = new Date(hasZone ? text : `${text}Z`)
   if (Number.isNaN(d.getTime())) return String(value)
   return d.toLocaleString('en-IN', {
     day: '2-digit',
@@ -25,19 +27,26 @@ function fmtDate(value) {
   })
 }
 
+const fetchGrowth = (url) => api(url.startsWith('/api') ? url.slice(4) : url)
+
 export default function Profile() {
   const { user, isLoggedIn, ready, logout } = useAuth()
   const navigate = useNavigate()
   const [attempts, setAttempts] = useState([])
   const [loadingAttempts, setLoadingAttempts] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     if (!ready || !isLoggedIn) return
     let live = true
     setLoadingAttempts(true)
+    setLoadError('')
     getMyAttempts()
       .then((rows) => {
-        if (live) setAttempts(rows)
+        if (live) setAttempts(Array.isArray(rows) ? rows : [])
+      })
+      .catch(() => {
+        if (live) setLoadError('Could not load your attempts. Please refresh the page.')
       })
       .finally(() => {
         if (live) setLoadingAttempts(false)
@@ -67,11 +76,6 @@ export default function Profile() {
     }
     return [...names]
   }, [attempts])
-
-  const fetchGrowth = (url) => {
-    const path = url.startsWith('/api') ? url.slice(4) : url
-    return api(path)
-  }
 
   if (!ready) return null
   if (!isLoggedIn) return <Navigate to="/login" replace />
@@ -190,6 +194,8 @@ export default function Profile() {
 
             {loadingAttempts ? (
               <p className="text-sm text-soft">Loading attempt records…</p>
+            ) : loadError ? (
+              <p role="alert" className="text-sm font-medium text-danger">{loadError}</p>
             ) : attempts.length === 0 ? (
               <div className={`border ${DASH} bg-base/50 p-8 text-center`}>
                 <p className="text-sm text-soft">You have not attempted any tests yet.</p>

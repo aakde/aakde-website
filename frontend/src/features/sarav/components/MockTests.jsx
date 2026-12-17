@@ -38,10 +38,12 @@ export default function MockTests() {
     return grouped
   })
 
-  useEffect(() => {
+useEffect(() => {
     let live = true
+    const publishedExams = exams.filter((e) => e.status === 'PUBLISHED' && !e.upcoming)
+
     Promise.all(
-      exams.map(async (e) => {
+      publishedExams.map(async (e) => {
         try {
           const res = await fetch(`${API_BASE}/api/exams/${encodeURIComponent(e.id)}/tests`, {
             credentials: 'include',

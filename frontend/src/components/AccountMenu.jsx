@@ -24,8 +24,8 @@ export default function AccountMenu() {
 
   if (!isLoggedIn) return null
 
-  const name = user?.name || 'Account'
-  const initial = name.trim().charAt(0).toUpperCase()
+  const email = user?.email ?? ''
+  const initial = (email.trim().charAt(0) || '?').toUpperCase()
 
   const handleLogout = async () => {
     setOpen(false)
@@ -36,41 +36,39 @@ export default function AccountMenu() {
   return (
     <div ref={box} className="relative">
       <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="true"
-        aria-label="Account menu"
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full border border-line py-1 pl-1 pr-1 transition hover:bg-main/10 sm:pr-3"
-      >
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-sm font-semibold text-accent-ink">
-          {initial}
-        </span>
-        <span className="hidden max-w-28 truncate text-sm text-main sm:inline">{name.split(' ')[0]}</span>
-      </button>
+  type="button"
+  aria-expanded={open}
+  aria-haspopup="true"
+  aria-label={email ? `Account menu for ${email}` : 'Account menu'}
+  onClick={() => setOpen((o) => !o)}
+  className="rounded-full border border-line p-1 transition hover:bg-main/10"
+>
+  <span className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-sm font-semibold text-accent-ink">
+    {initial}
+  </span>
+</button>
 
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-3 w-64 rounded-xl border border-line bg-base p-2 shadow-2xl shadow-black/30">
-          <div className="border-b border-line px-3 py-2">
-            <p className="truncate text-sm font-semibold text-main">{name}</p>
-            {user?.email && <p className="truncate text-xs text-soft">{user.email}</p>}
-          </div>
-          <Link
-            to="/profile"
-            onClick={() => setOpen(false)}
-            className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-main/80 transition hover:bg-main/10 hover:text-main"
-          >
-            <User size={16} aria-hidden="true" /> My profile
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-main/80 transition hover:bg-main/10 hover:text-main"
-          >
-            <LogOut size={16} aria-hidden="true" /> Log out
-          </button>
-        </div>
-      )}
+  <div className="absolute right-0 top-full z-20 mt-3 w-64 rounded-xl border border-line bg-base p-2 shadow-2xl shadow-black/30">
+    <div className="border-b border-line px-3 py-2">
+      <p className="truncate text-sm font-semibold text-main">{email}</p>
+    </div>
+    <Link
+      to="/profile"
+      onClick={() => setOpen(false)}
+      className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-main/80 transition hover:bg-main/10 hover:text-main"
+    >
+      <User size={16} aria-hidden="true" /> My profile
+    </Link>
+    <button
+      type="button"
+      onClick={handleLogout}
+      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-main/80 transition hover:bg-main/10 hover:text-main"
+    >
+      <LogOut size={16} aria-hidden="true" /> Log out
+    </button>
+  </div>
+)}
     </div>
   )
 }

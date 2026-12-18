@@ -126,7 +126,7 @@ export default function Profile() {
               <dl className="space-y-4">
                 <div>
                   <dt className="text-xs uppercase tracking-[0.12em] text-soft">Name</dt>
-                  <dd className="mt-1 text-base font-semibold text-main">{user?.name ?? '-'}</dd>
+                  <dd className="mt-1 text-base font-semibold text-main">{user?.name || 'Not added yet'}</dd>
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-[0.12em] text-soft">Email</dt>

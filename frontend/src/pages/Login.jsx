@@ -24,7 +24,7 @@ export default function Login() {
   const navigate = useNavigate()
   const { state } = useLocation()
 
-  // mode: 'login' | 'verify' | 'forgot-request' | 'forgot-reset'
+  // mode: 'login' | 'verify' | 'otp-request' | 'otp-verify' | 'forgot-request' | 'forgot-reset'
   const [mode, setMode] = useState('login')
   const [resetEmail, setResetEmail] = useState('')
   const [otp, setOtp] = useState('')
@@ -143,6 +143,129 @@ export default function Login() {
       setResetBusy(false)
     }
   }
+  const handleRequestLoginCode = async (e) => {
+  e.preventDefault()
+  setResetError('')
+  setResetMsg('')
+  const trimmed = resetEmail.trim().toLowerCase()
+  if (!/^\S+@\S+\.\S+$/.test(trimmed)) {
+    setResetError('Enter a valid email address.')
+    return
+  }
+  setResetBusy(true)
+  try {
+    const res = await api('/auth/login-otp/request', { method: 'POST', body: { email: trimmed } })
+    setResetEmail(trimmed)
+    setOtp('')
+    setResetMsg(res?.message || 'If an account exists for that email, a login code has been sent.')
+    setMode('otp-verify')
+  } catch (err) {
+    setResetError(err?.payload?.error || err?.message || 'Could not send the code.')
+  } finally {
+    setResetBusy(false)
+  }
+}
+
+const handleLoginWithCode = async (e) => {
+  e.preventDefault()
+  setResetError('')
+  if (!/^\d{6}$/.test(otp.trim())) {
+    setResetError('Enter the 6-digit code.')
+    return
+  }
+  setResetBusy(true)
+  try {
+    const { user } = await api('/auth/login-otp/verify', {
+      method: 'POST',
+      body: { email: resetEmail, otp: otp.trim() },
+    })
+    signIn(user)
+    redirectAfterAuth(navigate, state, user)
+  } catch (err) {
+    setResetError(err?.payload?.error || err?.message || 'Could not verify code.')
+  } finally {
+    setResetBusy(false)
+  }
+}
+
+if (mode === 'otp-request') {
+  return (
+    <AuthLayout
+      title="Log in with email code"
+      subtitle="We will email you a 6-digit code. No password needed."
+      footer={
+        <button
+          type="button"
+          onClick={() => { setMode('login'); setResetError(''); setResetMsg('') }}
+          className="font-semibold text-main hover:underline"
+        >
+          Log in with password instead
+        </button>
+      }
+    >
+      <form onSubmit={handleRequestLoginCode} noValidate className="grid gap-5">
+        <div>
+          <label htmlFor="otp-login-email" className="mb-1.5 block text-sm font-medium">Email</label>
+          <input
+            id="otp-login-email"
+            type="email"
+            autoComplete="email"
+            value={resetEmail}
+            onChange={(e) => setResetEmail(e.target.value)}
+            className="w-full rounded border border-main/30 bg-paper px-3.5 py-2.5 text-base"
+          />
+        </div>
+        {resetError && <p role="alert" className="font-medium text-danger">{resetError}</p>}
+        <button type="submit" className="btn btn-primary" disabled={resetBusy}>
+          {resetBusy ? 'Sending code…' : 'Send login code'}
+        </button>
+      </form>
+    </AuthLayout>
+  )
+}
+
+if (mode === 'otp-verify') {
+  return (
+    <AuthLayout
+      title="Enter your code"
+      subtitle={`Enter the 6-digit code sent to ${resetEmail}.`}
+      footer={
+        <button
+          type="button"
+          onClick={() => { setMode('login'); setResetError(''); setResetMsg('') }}
+          className="font-semibold text-main hover:underline"
+        >
+          Log in with password instead
+        </button>
+      }
+    >
+      <form onSubmit={handleLoginWithCode} noValidate className="grid gap-5">
+        <input
+          aria-label="Login code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="123456"
+          value={otp}
+          onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          className="w-full rounded border border-main/30 bg-paper px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 tracking-[0.25em]"
+        />
+        {resetMsg && <p role="status" className="text-sm text-soft">{resetMsg}</p>}
+        {resetError && <p role="alert" className="font-medium text-danger">{resetError}</p>}
+        <button type="submit" className="btn btn-primary" disabled={resetBusy}>
+          {resetBusy ? 'Verifying…' : 'Log in'}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleRequestLoginCode({ preventDefault() {} })}
+          disabled={resetBusy}
+          className="text-sm text-soft hover:underline"
+        >
+          Resend code
+        </button>
+      </form>
+    </AuthLayout>
+  )
+}
 
   if (mode === 'verify') {
     return (
@@ -293,6 +416,20 @@ export default function Login() {
       )}
       {resetMsg && <p role="status" className="mb-4 text-sm text-success">{resetMsg}</p>}
       <form onSubmit={submit} noValidate className="grid gap-5">
+        <div className="mt-5 text-center">
+  <button
+    type="button"
+    onClick={() => {
+      setResetEmail(props('email').value || '')
+      setResetError('')
+      setResetMsg('')
+      setMode('otp-request')
+    }}
+    className="text-sm font-semibold text-main hover:underline"
+  >
+    Log in with email code instead
+  </button>
+</div>
         <Field label="Email" type="email" autoComplete="email" {...props('email')} />
         <Field label="Password" type="password" autoComplete="current-password" {...props('password')} />
         <div className="-mt-2 flex justify-end">

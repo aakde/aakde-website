@@ -35,6 +35,15 @@ const otpVerifyLimiter = rateLimit({
   message: { error: 'Too many invalid code attempts. Please try again later.' },
 })
 
+const loginOtpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => clean(req.body?.email).toLowerCase() || 'none',
+  message: { error: 'Too many invalid code attempts. Please try again later.' },
+})
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const clean = (value) => String(value ?? '').trim()
 
@@ -286,6 +295,58 @@ router.post('/login', authLimiter, async (req, res) => {
   res.json({ user: publicUser(user) })
 })
 
+// POST /api/auth/login-otp/request  { email }
+router.post('/login-otp/request', otpSendLimiter, async (req, res) => {
+  const email = clean(req.body?.email).toLowerCase()
+  if (!EMAIL.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' })
+
+  const user = await P.User.where({ email }).first()
+  if (user && user.status === 'ACTIVE') {
+    try {
+      await issueTokenOtp({
+        userId: user.id,
+        email: user.email,
+        type: 'LOGIN_OTP',
+        subject: 'Your AAKDE login code',
+        heading: 'Log in to AAKDE',
+        bodyLine: 'Your 6-digit login code is',
+      })
+    } catch (err) {
+      console.error('Failed to send LOGIN_OTP:', err)
+      return res.status(502).json({ error: 'Could not send email right now. Please try again shortly.' })
+    }
+  }
+
+  // Same answer whether or not the account exists
+  return res.json({ ok: true, message: 'If an account exists for that email, a login code has been sent.' })
+})
+
+// POST /api/auth/login-otp/verify  { email, otp }
+router.post('/login-otp/verify', loginOtpVerifyLimiter, async (req, res) => {
+  const email = clean(req.body?.email).toLowerCase()
+  const code = clean(req.body?.otp)
+
+  if (!EMAIL.test(email) || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ error: 'Enter your email and the 6-digit code.' })
+  }
+
+  const user = await P.User.where({ email }).first()
+  if (!user) return res.status(400).json({ error: 'Invalid or expired code.' })
+  if (user.status !== 'ACTIVE') return res.status(403).json({ error: 'This account is suspended. Please contact support.' })
+
+  const check = await consumeTokenOtp({ userId: user.id, type: 'LOGIN_OTP', otp: code })
+  if (!check.ok) return res.status(400).json({ error: 'Invalid or expired code.' })
+
+  let loggedIn = user
+  if (!user.emailVerifiedAt) {
+    const verifiedAtStr = toDbTimestamp(Date.now())
+    await P.User.where({ id: user.id }).update({ emailVerifiedAt: verifiedAtStr, updatedAt: verifiedAtStr })
+    loggedIn = { ...user, emailVerifiedAt: verifiedAtStr }
+  }
+
+  await startSession(res, loggedIn, req)
+  return res.json({ user: publicUser(loggedIn) })
+})
 // POST /api/auth/logout
 router.post('/logout', async (req, res) => {
   await destroySession(req.cookies?.[COOKIE])

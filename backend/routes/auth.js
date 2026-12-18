@@ -1,8 +1,8 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { randomUUID } from 'node:crypto'
+import { randomBytes,randomUUID } from 'node:crypto'
 import { db } from '../db.js'
-import { dummyHash, hashPassword, verifyPassword } from '../lib/password.js'
+import { hashPassword} from '../lib/password.js'
 import { COOKIE, cookieOptions, createSession, destroySession, publicUser } from '../lib/session.js'
 import { toTime, utcText } from '../lib/time.js'
 import { generateOtp, hashOtp, verifyOtpHash, otpExpiryIso } from '../lib/otp.js'
@@ -24,6 +24,8 @@ const otpSendLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => clean(req.body?.email).toLowerCase(),
+  skip: (req) => !EMAIL.test(clean(req.body?.email).toLowerCase()),
   message: { error: 'Too many code requests. Please wait a few minutes and try again.' },
 })
 
@@ -59,17 +61,13 @@ function toDbTimestamp(input = Date.now()) {
 
 
 function validateRegister(body) {
-  const name = clean(body.name)
   const email = clean(body.email).toLowerCase()
   const phone = clean(body.phone)
-  const password = String(body.password ?? '')
   const errors = {}
-  if (name.length < 2 || name.length > 100) errors.name = 'Enter your name.'
   if (!EMAIL.test(email) || email.length > 254) errors.email = 'Enter a valid email address.'
   if (phone && !/^[0-9+\-\s]{7,15}$/.test(phone)) errors.phone = 'Enter a valid mobile number.'
-  if (password.length < 8) errors.password = 'Use at least 8 characters.'
-  else if (password.length > 128) errors.password = 'Use at most 128 characters.'
-  return { values: { name, email, phone, password }, errors }
+  // Name is left blank at sign-up. The user can add it later on the profile page.
+  return { values: { name: '', email, phone }, errors }
 }
 
 const startSession = async (res, user, req) => {
@@ -126,7 +124,7 @@ router.post('/register', authLimiter, async (req, res) => {
   const { values, errors } = validateRegister(req.body ?? {})
   if (Object.keys(errors).length) return res.status(400).json({ errors })
 
-  const taken = { errors: { email: 'An account with this email already exists.' } }
+  const taken = { errors: { email: 'An account with this email already exists. Log in with an email code instead.' } }
   if (await P.User.where({ email: values.email }).first()) return res.status(409).json(taken)
 
   let user
@@ -136,7 +134,7 @@ router.post('/register', authLimiter, async (req, res) => {
       email: values.email,
       name: values.name,
       ...(values.phone && { phone: values.phone }),
-      passwordHash: await hashPassword(values.password),
+      passwordHash: await hashPassword(randomBytes(32).toString('hex')),
       emailVerifiedAt: null,
       updatedAt: toDbTimestamp(Date.now()),
     })
@@ -217,82 +215,6 @@ router.post('/resend-otp', otpSendLimiter, async (req, res) => {
   }
 
   return res.json({ ok: true })
-})
-
-// POST /api/auth/forgot-password  { email }
-router.post('/forgot-password', otpSendLimiter, async (req, res) => {
-  const email = clean(req.body?.email).toLowerCase()
-  if (!EMAIL.test(email)) {
-    return res.status(400).json({ error: 'Enter a valid email address.' })
-  }
-
-  const user = await P.User.where({ email }).first()
-  if (user) {
-    try {
-      await issueTokenOtp({
-        userId: user.id,
-        email: user.email,
-        type: 'PASSWORD_RESET',
-        subject: 'Reset your AAKDE password',
-        heading: 'Password reset request',
-        bodyLine: 'Use this 6-digit code to reset your password',
-      })
-    } catch (err) {
-      console.error('Failed to send PASSWORD_RESET OTP:', err)
-      return res.status(502).json({ error: 'Could not send reset email right now. Please try again shortly.' })
-    }
-  }
-
-  return res.json({
-    ok: true,
-    message: 'If an account exists for that email, a reset code has been sent.',
-  })
-})
-
-// POST /api/auth/reset-password  { email, otp, newPassword }
-router.post('/reset-password', otpVerifyLimiter, async (req, res) => {
-  const email = clean(req.body?.email).toLowerCase()
-  const code = clean(req.body?.otp)
-  const newPassword = String(req.body?.newPassword ?? '')
-
-  if (!EMAIL.test(email) || !/^\d{6}$/.test(code)) {
-    return res.status(400).json({ error: 'Enter a valid email and 6-digit code.' })
-  }
-  if (newPassword.length < 8 || newPassword.length > 128) {
-    return res.status(400).json({ error: 'Password must be between 8 and 128 characters.' })
-  }
-
-  const user = await P.User.where({ email }).first()
-  if (!user) return res.status(400).json({ error: 'Invalid or expired reset code.' })
-
-  const check = await consumeTokenOtp({ userId: user.id, type: 'PASSWORD_RESET', otp: code })
-  if (!check.ok) return res.status(400).json({ error: check.error })
-
-  await P.User.where({ id: user.id }).update({
-    passwordHash: await hashPassword(newPassword),
-    updatedAt: toDbTimestamp(Date.now()),
-  })
-
-  return res.json({ ok: true })
-})
-
-// POST /api/auth/login  { email, password }
-// POST /api/auth/login  { email, password }
-router.post('/login', authLimiter, async (req, res) => {
-  const email = clean(req.body?.email).toLowerCase()
-  const password = String(req.body?.password ?? '')
-
-  const user = email ? await P.User.where({ email }).first() : null
-  const passwordOk = password.length <= 128 && (await verifyPassword(password, user?.passwordHash ?? dummyHash))
-
-  if (!user || !passwordOk) return res.status(401).json({ error: 'Wrong email or password.' })
-  if (user.status !== 'ACTIVE') return res.status(403).json({ error: 'This account is suspended. Please contact support.' })
-  if (!user.emailVerifiedAt) {
-    return res.status(403).json({ error: 'Please verify your email first.', requiresVerification: true })
-  }
-
-  await startSession(res, user, req)
-  res.json({ user: publicUser(user) })
 })
 
 // POST /api/auth/login-otp/request  { email }

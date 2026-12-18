@@ -16,7 +16,7 @@ export default function Sarav() {
       ctas={
         ready && !isLoggedIn
           ? [
-              { label: 'Join now', to: '/register' },
+              { label: 'Register', to: '/register' },
               { label: 'Sign in', to: '/login', ghost: true },
             ]
           : undefined

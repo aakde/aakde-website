@@ -65,8 +65,6 @@ router.get('/admin/students/:userId/growth', requireAuth, requireAdmin, async (r
   }
 })
 
-
-// GET /api/admin/students -> Student directory + topic-wise growth summary for table view
 // GET /api/admin/students -> Deduplicated student directory + topic-wise & attempt growth
 router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
   try {
@@ -162,67 +160,18 @@ router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
             }
           }
 
-          try {
-            const growth = await computeStudentGrowth({
-              userId: stu.id,
-              examSlug,
-              days,
-              viewerRole: 'admin',
-            })
-
-            const rawTopics =
-              growth?.byTopic ??
-              growth?.topics ??
-              growth?.sections ??
-              growth?.topicBreakdown ??
-              []
-
-            // Deduplicate topics by normalized name
-            const topicMap = new Map()
-            const entries = Array.isArray(rawTopics)
-              ? rawTopics.map((t) => [t.topic ?? t.section ?? t.label ?? t.name ?? 'General', t])
-              : Object.entries(rawTopics)
-
-            for (const [rawName, t] of entries) {
-              const name = String(rawName || 'General').trim()
-              const key = name.toLowerCase()
-              if (!topicMap.has(key)) {
-                topicMap.set(key, {
-                  topic: name,
-                  attempted: Number(t?.attempted ?? t?.total ?? 0),
-                  correct: Number(t?.correct ?? 0),
-                  accuracy: t?.accuracy ?? t?.currentAccuracy ?? null,
-                  delta: t?.delta ?? t?.growth ?? t?.improvement ?? null,
-                })
-              }
-            }
-
-            return {
-              id: stu.id,
-              name: stu.name,
-              email: stu.email,
-              attemptCount: stu.attemptCount,
-              overallGrowth:
-                growth?.overallDelta ??
-                growth?.growthDelta ??
-                growth?.summary?.delta ??
-                (attemptHistory.length >= 2
-                  ? attemptHistory[attemptHistory.length - 1].accuracy - attemptHistory[0].accuracy
-                  : null),
-              topicGrowth: Array.from(topicMap.values()),
-              attemptHistory,
-            }
-          } catch (err) {
-            console.warn('Growth summary failed for student', stu.id, err?.message)
-            return {
-              id: stu.id,
-              name: stu.name,
-              email: stu.email,
-              attemptCount: stu.attemptCount,
-              overallGrowth: null,
-              topicGrowth: [],
-              attemptHistory,
-            }
+          const scored = attemptHistory.filter((a) => a.accuracy != null)
+          return {
+            id: stu.id,
+            name: stu.name,
+            email: stu.email,
+            attemptCount: stu.attemptCount,
+            overallGrowth:
+              scored.length >= 2
+                ? Number((scored[scored.length - 1].accuracy - scored[0].accuracy).toFixed(1))
+                : null,
+            topicGrowth: [],
+            attemptHistory,
           }
         })
       )

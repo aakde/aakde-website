@@ -7,6 +7,31 @@ function fmtDelta(v) {
   return `${n > 0 ? '+' : ''}${n.toFixed(1)}%`
 }
 
+function fmtPts(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '-'
+  const n = Number(v)
+  return `${n > 0 ? '+' : ''}${n.toFixed(1)} pts`
+}
+
+const tone = (v) =>
+  v === null || v === undefined
+    ? 'text-main'
+    : v > 0
+      ? 'text-success'
+      : v < 0
+        ? 'text-danger'
+        : 'text-main'
+
+function Stat({ label, value, hint, className = 'text-main' }) {
+  return (
+    <div>
+      <dt className="text-xs uppercase tracking-[0.12em] text-soft">{label}</dt>
+      <dd className={`mt-1 font-display text-2xl font-bold ${className}`}>{value}</dd>
+      <p className="mt-1 text-xs text-soft">{hint}</p>
+    </div>
+  )
+}
+
 function TrendSvg({ timeline }) {
   if (!timeline?.length) {
     return <p className="text-sm text-soft">No submitted attempts in this window yet.</p>
@@ -18,10 +43,11 @@ function TrendSvg({ timeline }) {
   const pw = w - pad.left - pad.right
   const ph = h - pad.top - pad.bottom
 
+  const MIN = -20
   const x = (i) =>
     timeline.length === 1 ? pad.left + pw / 2 : pad.left + (i / (timeline.length - 1)) * pw
   const y = (pct) =>
-    pad.top + ph - (Math.max(0, Math.min(100, Number(pct ?? 0))) / 100) * ph
+    pad.top + ph - ((Math.max(MIN, Math.min(100, Number(pct ?? 0))) - MIN) / (100 - MIN)) * ph
 
   const scorePts = timeline.map((d, i) => `${x(i)},${y(d.scorePct)}`).join(' ')
   const rollPts = timeline
@@ -31,7 +57,7 @@ function TrendSvg({ timeline }) {
   return (
     <div className="overflow-x-auto">
       <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full min-w-[34rem]">
-        {[0, 25, 50, 75, 100].map((tick) => {
+        {[-20, 0, 25, 50, 75, 100].map((tick) => {
           const ty = y(tick)
           return (
             <g key={tick}>
@@ -74,6 +100,7 @@ export default function StudentGrowthView({
   exams = [],
   fetchGrowth, // optional custom fetcher (e.g. axios/api helper with auth header)
   hideDiagnostic = false,
+  hideAttemptLog = false,
   attempts = [], // optional attemptHistory passed from AdminStudents
 }) {
   const [examSlug, setExamSlug] = useState('')
@@ -211,35 +238,59 @@ export default function StudentGrowthView({
       {!loading && data && (
         <>
           <dl className={`grid grid-cols-2 gap-4 border-y ${DASH} py-4 md:grid-cols-4`}>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Latest score</dt>
-              <dd className="mt-1 font-display text-2xl font-bold text-main">
-                {summary.latestScorePct != null ? `${summary.latestScorePct}%` : '-'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Delta vs previous</dt>
-              <dd className="mt-1 font-display text-2xl font-bold text-main">
-                {fmtDelta(summary.deltaVsPreviousPct)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Delta vs first</dt>
-              <dd className="mt-1 font-display text-2xl font-bold text-main">
-                {fmtDelta(summary.deltaVsBaselinePct)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-[0.12em] text-soft">Topic mastery</dt>
-              <dd className="mt-1 font-display text-2xl font-bold text-accent">
-                {summary.topicMasteryPct != null ? `${summary.topicMasteryPct}%` : '-'}
-              </dd>
-            </div>
+            <Stat
+              label="Latest score"
+              value={summary.latestScorePct != null ? `${summary.latestScorePct}%` : '-'}
+              hint="Marks in your last test. Below 0% means wrong answers cost more than right ones earned."
+            />
+            <Stat
+              label="Change since last test"
+              value={fmtPts(summary.deltaVsPreviousPct)}
+              className={tone(summary.deltaVsPreviousPct)}
+              hint="Percentage points higher or lower than the test before."
+            />
+            <Stat
+              label="Change since first test"
+              value={summary.totalAttempts >= 3 ? fmtPts(summary.deltaVsBaselinePct) : '-'}
+              className={summary.totalAttempts >= 3 ? tone(summary.deltaVsBaselinePct) : 'text-main'}
+              hint={summary.totalAttempts >= 3 ? 'Your progress since you started.' : 'Appears after 3 tests.'}
+            />
+            <Stat
+              label="Accuracy on attempted"
+              value={summary.topicMasteryPct != null ? `${summary.topicMasteryPct}%` : '-'}
+              className="text-accent"
+              hint="Right answers out of the questions you attempted. Skipped ones are not counted."
+            />
           </dl>
+
+          {(() => {
+            const d = summary.deltaVsPreviousPct
+            const weakest = topics.find((t) => t.attempted >= 3 && t.accuracyPct != null)
+            let msg = 'Take at least two tests to see how you are progressing.'
+            if (timeline.length >= 2 && d != null) {
+              msg =
+                d > 0
+                  ? `Your latest test was ${d.toFixed(1)} points higher than the previous one. Keep it up.`
+                  : d < 0
+                    ? `Your latest test was ${Math.abs(d).toFixed(1)} points lower than the previous one. Tests differ in difficulty, so check your weak topics below.`
+                    : 'Your latest score matches your previous test.'
+            }
+            return (
+              <p className="text-sm text-main">
+                {msg}
+                {weakest && mode === 'student' && (
+                  <>
+                    {' '}
+                    Focus on <strong>{weakest.topicLabel}</strong> ({weakest.accuracyPct}% correct).
+                  </>
+                )}
+              </p>
+            )
+          })()}
 
           <TrendSvg timeline={timeline} />
 
-          {mode === 'admin' && attemptRows.length > 0 && (
+          {mode === 'admin' && !hideAttemptLog && attemptRows.length > 0 && (
             <div className="overflow-x-auto">
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-soft">
                 Attempt growth log

@@ -5,6 +5,7 @@ import Field from '../components/Field'
 import useForm from '../hooks/useForm'
 import { api } from '../lib/api'
 import { signIn } from '../lib/access'
+import { afterAuthPath } from '../lib/redirect'
 
 const empty = { email: ''}
 
@@ -49,7 +50,7 @@ export default function Register() {
 
     if (res?.user) {
       signIn(res.user)
-      navigate(state?.from ?? '/', { replace: true })
+      navigate(afterAuthPath(state, res.user), { replace: true })
     }
   })
 
@@ -68,7 +69,7 @@ export default function Register() {
         body: { email: pendingEmail, otp: otp.trim() },
       })
       signIn(user)
-      navigate(state?.from ?? '/', { replace: true })
+      navigate(afterAuthPath(state, user), { replace: true })
     } catch (err) {
       setOtpError(err?.payload?.error || err?.message || 'Could not verify code.')
     } finally {

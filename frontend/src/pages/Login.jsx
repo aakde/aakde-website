@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 import { api } from '../lib/api'
 import { signIn } from '../lib/access'
+import { afterAuthPath } from '../lib/redirect'
 
 const EMAIL = /^\S+@\S+\.\S+$/
 const inputClass =
@@ -63,8 +64,7 @@ export default function Login() {
         body: { email, otp: otp.trim() },
       })
       signIn(user)
-      const isStaff = ['ADMIN', 'STAFF'].includes(user.role)
-      navigate(state?.from ?? (isStaff ? '/admin' : '/'), { replace: true })
+      navigate(afterAuthPath(state, user), { replace: true })
     } catch (err) {
       setError(err?.payload?.error || err?.message || 'Could not verify code.')
     } finally {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { DASH } from '../../../components/ui'
+import NpsPrompt from './NpsPrompt'
 
 const fmtTime = (s) => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
 
@@ -101,7 +102,7 @@ function resolveCorrectSet(q, serverItem, options) {
   return set
 }
 
-export default function Result({ test, result, responses, timeTaken, onRetake }) {
+export default function Result({ test, result, responses, timeTaken, attemptId,onRetake }) {
   const containerRef = useRef(null)
 
   const correct = result.correctCount ?? result.correct ?? 0
@@ -181,6 +182,8 @@ export default function Result({ test, result, responses, timeTaken, onRetake })
           </div>
         ))}
       </dl>
+
+       <NpsPrompt attemptId={attemptId} />
 
       {topics.length > 0 && (
         <section>

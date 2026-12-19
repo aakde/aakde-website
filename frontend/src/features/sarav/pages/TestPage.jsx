@@ -190,7 +190,7 @@ export default function TestPage() {
       console.warn('saveAttempt failed:', err)
     }
 
-    setOutcome({ responses, result: finalResult, timeTaken })
+    setOutcome({ responses, result: finalResult, timeTaken, attemptId: attemptId ?? null })
     setStep('result')
     window.scrollTo({ top: 0 })
   }

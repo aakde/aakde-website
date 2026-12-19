@@ -121,3 +121,19 @@ export async function getMyAttempts() {
     submittedAt: item.date ?? null,
   }))
 }
+export async function submitNps(attemptId, { score, comment }) {
+  const res = await fetch(`${API_BASE}/api/attempts/${encodeURIComponent(attemptId)}/nps`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ score, comment }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data?.error || 'Failed to send feedback')
+    err.status = res.status
+    err.payload = data
+    throw err
+  }
+  return data
+}

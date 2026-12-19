@@ -54,7 +54,7 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
           {ctas && (
             <div className="mt-10 flex animate-[rise_.8s_.4s_both] flex-wrap gap-3.5">
               {ctas.map((c) => (
-                <Link key={c.label} to={c.to} className={`btn ${c.ghost ? 'btn-ghost' : 'btn-primary'}`}>{c.label}</Link>
+                <Link key={c.label} to={c.to} state={c.state} className={`btn ${c.ghost ? 'btn-ghost' : 'btn-primary'}`}>{c.label}</Link>
               ))}
             </div>
           )}

@@ -8,6 +8,7 @@ const ADMIN_TABS = new Set([
   '/admin/enquiries',
   '/admin/questions',
   '/admin/students',
+  '/admin/nps',
 ])
 
 const tab = ({ isActive }) =>
@@ -42,10 +43,11 @@ export default function AdminLayout({ children }) {
             <NavLink to="/admin/enquiries" className={tab}>Enquiries</NavLink>
             <NavLink to="/admin/questions" className={tab}>Questions</NavLink>
             <NavLink to="/admin/students" className={tab}>Students</NavLink>
+            <NavLink to="/admin/nps" className={tab}>NPS</NavLink>
           </nav>
           <div className="flex items-center gap-4 text-sm">
-            {user?.name && (
-              <span className="hidden text-main/80 sm:inline">{user.name}</span>
+            {(user?.name || user?.email) && (
+            <span className="hidden text-main/80 sm:inline">{user.name || user.email}</span>
             )}
             <button type="button" onClick={handleLogout} className="text-main/70 transition hover:text-main">
               Log out

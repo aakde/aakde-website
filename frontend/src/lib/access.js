@@ -6,6 +6,7 @@ const ALLOWED_ADMIN_PATHS = new Set([
   '/admin/enquiries',
   '/admin/questions',
   '/admin/students',
+  '/admin/nps',
 ])
 
 const read = (key, fallback) => {

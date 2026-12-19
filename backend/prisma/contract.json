@@ -20,6 +20,10 @@
       "model": "Exam",
       "namespace": "public"
     },
+    "NpsResponse": {
+      "model": "NpsResponse",
+      "namespace": "public"
+    },
     "Order": {
       "model": "Order",
       "namespace": "public"
@@ -214,6 +218,22 @@
                 },
                 "to": {
                   "model": "AttemptItem",
+                  "namespace": "public"
+                }
+              },
+              "nps": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "attemptId"
+                  ]
+                },
+                "to": {
+                  "model": "NpsResponse",
                   "namespace": "public"
                 }
               },
@@ -765,6 +785,123 @@
               },
               "namespaceId": "public",
               "table": "Exam"
+            }
+          },
+          "NpsResponse": {
+            "fields": {
+              "attemptId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "comment": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-string@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "score": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "testId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "attempt": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "attemptId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Attempt",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "attemptId": {
+                  "column": "attemptId"
+                },
+                "comment": {
+                  "column": "comment"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "score": {
+                  "column": "score"
+                },
+                "testId": {
+                  "column": "testId"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "NpsResponse"
             }
           },
           "Order": {
@@ -2176,6 +2313,21 @@
                   "namespace": "public"
                 }
               },
+              "nps": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "NpsResponse",
+                  "namespace": "public"
+                }
+              },
               "orders": {
                 "cardinality": "1:N",
                 "on": {
@@ -2476,7 +2628,8 @@
               "kind": "postgres-enum",
               "members": [
                 "EMAIL_VERIFY",
-                "PASSWORD_RESET"
+                "PASSWORD_RESET",
+                "LOGIN_OTP"
               ],
               "typeName": "TokenType"
             },
@@ -3040,6 +3193,122 @@
                   ],
                   "name": "Exam_slug_key",
                   "unique": true
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "NpsResponse": {
+              "columns": {
+                "attemptId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "comment": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamp-string@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "score": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "testId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "NpsResponse_attemptId_key"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "attemptId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "NpsResponse"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Attempt"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "NpsResponse"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "attemptId"
+                  ],
+                  "name": "NpsResponse_attemptId_key",
+                  "unique": true
+                },
+                {
+                  "columns": [
+                    "createdAt"
+                  ],
+                  "name": "NpsResponse_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "testId"
+                  ],
+                  "name": "NpsResponse_testId_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -4419,7 +4688,8 @@
               "kind": "valueSet",
               "values": [
                 "EMAIL_VERIFY",
-                "PASSWORD_RESET"
+                "PASSWORD_RESET",
+                "LOGIN_OTP"
               ]
             },
             "UserStatus": {
@@ -4435,10 +4705,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8c1e77c8e3e7555e40ed4059a7703d32ba034ff60fb6d1183eeda7d43b157ab5"
+    "storageHash": "1afec1a6816d2ce1954be9d5eff0164850a316b4e052c47258b642ab73d6f38e"
   },
   "execution": {
-    "executionHash": "964be5753e8469a00d18ee542a32a091166308fcdeb5b32fe44f8f60183ffb61",
+    "executionHash": "fbb7fe982fcd49fad3a7f698819bcd014c1248c1587d4ad18e87d68cd8b74c3e",
     "mutations": {
       "defaults": [
         {
@@ -4497,6 +4767,17 @@
           "ref": {
             "entry": "Exam",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "NpsResponse",
+            "field": "id",
             "namespace": "public"
           }
         },

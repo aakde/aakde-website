@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8c1e77c8e3e7555e40ed4059a7703d32ba034ff60fb6d1183eeda7d43b157ab5'>;
+  StorageHashBase<'1afec1a6816d2ce1954be9d5eff0164850a316b4e052c47258b642ab73d6f38e'>;
 export type ExecutionHash =
-  ExecutionHashBase<'964be5753e8469a00d18ee542a32a091166308fcdeb5b32fe44f8f60183ffb61'>;
+  ExecutionHashBase<'fbb7fe982fcd49fad3a7f698819bcd014c1248c1587d4ad18e87d68cd8b74c3e'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -305,8 +305,8 @@ type FieldTypeOverrides = {
       };
       readonly VerificationToken: {
         readonly type: {
-          readonly output: 'EMAIL_VERIFY' | 'PASSWORD_RESET';
-          readonly input: 'EMAIL_VERIFY' | 'PASSWORD_RESET';
+          readonly output: 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'LOGIN_OTP';
+          readonly input: 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'LOGIN_OTP';
         };
       };
     };
@@ -392,8 +392,8 @@ type ColumnTypeOverrides = {
     };
     readonly VerificationToken: {
       readonly type: {
-        readonly output: 'EMAIL_VERIFY' | 'PASSWORD_RESET';
-        readonly input: 'EMAIL_VERIFY' | 'PASSWORD_RESET';
+        readonly output: 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'LOGIN_OTP';
+        readonly input: 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'LOGIN_OTP';
       };
     };
   };
@@ -431,10 +431,11 @@ export namespace Models {
     userId: FieldOutputTypes['public']['Attempt']['userId'];
     wrongCount: FieldOutputTypes['public']['Attempt']['wrongCount'];
     items: public_AttemptItem[];
+    nps: public_NpsResponse | null;
     order: public_Order | null;
     test: public_Test;
     user: public_User | null;
-    readonly [RelationKeys]?: 'items' | 'order' | 'test' | 'user';
+    readonly [RelationKeys]?: 'items' | 'nps' | 'order' | 'test' | 'user';
   };
   export type public_AttemptItem = {
     attemptId: FieldOutputTypes['public']['AttemptItem']['attemptId'];
@@ -479,6 +480,18 @@ export namespace Models {
     questions: public_Question[];
     tests: public_Test[];
     readonly [RelationKeys]?: 'papers' | 'questions' | 'tests';
+  };
+  export type public_NpsResponse = {
+    attemptId: FieldOutputTypes['public']['NpsResponse']['attemptId'];
+    comment: FieldOutputTypes['public']['NpsResponse']['comment'];
+    createdAt: FieldOutputTypes['public']['NpsResponse']['createdAt'];
+    id: FieldOutputTypes['public']['NpsResponse']['id'];
+    score: FieldOutputTypes['public']['NpsResponse']['score'];
+    testId: FieldOutputTypes['public']['NpsResponse']['testId'];
+    userId: FieldOutputTypes['public']['NpsResponse']['userId'];
+    attempt: public_Attempt;
+    user: public_User;
+    readonly [RelationKeys]?: 'attempt' | 'user';
   };
   export type public_Order = {
     amountInPaise: FieldOutputTypes['public']['Order']['amountInPaise'];
@@ -620,10 +633,11 @@ export namespace Models {
     status: FieldOutputTypes['public']['User']['status'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     attempts: public_Attempt[];
+    nps: public_NpsResponse[];
     orders: public_Order[];
     sessions: public_Session[];
     tokens: public_VerificationToken[];
-    readonly [RelationKeys]?: 'attempts' | 'orders' | 'sessions' | 'tokens';
+    readonly [RelationKeys]?: 'attempts' | 'nps' | 'orders' | 'sessions' | 'tokens';
   };
   export type public_VerificationToken = {
     createdAt: FieldOutputTypes['public']['VerificationToken']['createdAt'];
@@ -644,6 +658,7 @@ export declare const models: {
     AttemptItem: Models.public_AttemptItem;
     ContactMessage: Models.public_ContactMessage;
     Exam: Models.public_Exam;
+    NpsResponse: Models.public_NpsResponse;
     Order: Models.public_Order;
     Paper: Models.public_Paper;
     PaymentEvent: Models.public_PaymentEvent;
@@ -1127,6 +1142,99 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [];
+            };
+            readonly NpsResponse: {
+              columns: {
+                readonly attemptId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly comment: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly score: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly testId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'NpsResponse_attemptId_key';
+                  readonly columns: readonly ['attemptId'];
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'NpsResponse_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'NpsResponse_testId_idx';
+                  readonly columns: readonly ['testId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'NpsResponse';
+                    readonly columns: readonly ['attemptId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Attempt';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'NpsResponse';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly Order: {
               columns: {
@@ -2198,7 +2306,7 @@ type ContractBase = Omit<
             };
             readonly TokenType: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['EMAIL_VERIFY', 'PASSWORD_RESET'];
+              readonly values: readonly ['EMAIL_VERIFY', 'PASSWORD_RESET', 'LOGIN_OTP'];
             };
             readonly UserStatus: {
               readonly kind: 'valueSet';
@@ -2225,6 +2333,10 @@ type ContractBase = Omit<
       readonly model: 'ContactMessage';
     };
     readonly Exam: { readonly namespace: 'public' & NamespaceId; readonly model: 'Exam' };
+    readonly NpsResponse: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'NpsResponse';
+    };
     readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
     readonly Paper: { readonly namespace: 'public' & NamespaceId; readonly model: 'Paper' };
     readonly PaymentEvent: {
@@ -2351,6 +2463,18 @@ type ContractBase = Omit<
                   readonly model: 'AttemptItem';
                 };
                 readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['attemptId'];
+                };
+              };
+              readonly nps: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'NpsResponse';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['attemptId'];
@@ -2686,6 +2810,78 @@ type ContractBase = Omit<
                 readonly sortOrder: { readonly column: 'sortOrder' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly NpsResponse: {
+            readonly fields: {
+              readonly attemptId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly comment: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly score: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly testId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly attempt: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Attempt';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['attemptId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'NpsResponse';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly attemptId: { readonly column: 'attemptId' };
+                readonly comment: { readonly column: 'comment' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly score: { readonly column: 'score' };
+                readonly testId: { readonly column: 'testId' };
+                readonly userId: { readonly column: 'userId' };
               };
             };
           };
@@ -3598,6 +3794,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly nps: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'NpsResponse';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly orders: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3795,6 +4002,14 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'Exam';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'NpsResponse';
+            readonly field: 'id';
             readonly namespace: 'public';
           };
         },

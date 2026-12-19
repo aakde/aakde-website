@@ -236,4 +236,92 @@ router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
   }
 })
 
+function npsStats(rows) {
+  const total = rows.length
+  const promoters = rows.filter((r) => r.score >= 9).length
+  const detractors = rows.filter((r) => r.score <= 6).length
+  const passives = total - promoters - detractors
+  const nps = total > 0 ? Math.round(((promoters - detractors) / total) * 100) : null
+  return { total, promoters, passives, detractors, nps }
+}
+
+// GET /api/admin/nps?days=90|all -> overall NPS, score distribution, per-test, monthly trend, recent comments
+router.get('/admin/nps', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const days = normalizeDays(req.query.days)
+    const cutoffMs = days === 'all' ? null : Date.now() - days * 24 * 60 * 60 * 1000
+
+    const [allResponses, users, tests] = await Promise.all([
+      P.NpsResponse.all(),
+      P.User.all(),
+      P.Test.all(),
+    ])
+    const userById = new Map(users.map((u) => [u.id, u]))
+    const testById = new Map(tests.map((t) => [t.id, t]))
+
+    const rows = allResponses
+      .map((r) => ({ ...r, tsMs: Date.parse(r.createdAt) || 0 }))
+      .filter((r) => (cutoffMs ? r.tsMs >= cutoffMs : true))
+
+    // score distribution 0..10
+    const distribution = Array.from({ length: 11 }, (_, score) => ({
+      score,
+      count: rows.filter((r) => r.score === score).length,
+    }))
+
+    // per test
+    const byTestMap = new Map()
+    for (const r of rows) {
+      const list = byTestMap.get(r.testId) ?? []
+      list.push(r)
+      byTestMap.set(r.testId, list)
+    }
+    const byTest = [...byTestMap.entries()]
+      .map(([testId, list]) => ({
+        testId,
+        testTitle: testById.get(testId)?.title ?? 'Unknown test',
+        ...npsStats(list),
+      }))
+      .sort((a, b) => b.total - a.total)
+
+    // monthly trend
+    const byMonthMap = new Map()
+    for (const r of rows) {
+      const month = new Date(r.tsMs).toISOString().slice(0, 7)
+      const list = byMonthMap.get(month) ?? []
+      list.push(r)
+      byMonthMap.set(month, list)
+    }
+    const trend = [...byMonthMap.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, list]) => ({ month, ...npsStats(list) }))
+
+    // recent comments
+    const comments = rows
+      .filter((r) => r.comment)
+      .sort((a, b) => b.tsMs - a.tsMs)
+      .slice(0, 30)
+      .map((r) => ({
+        id: r.id,
+        score: r.score,
+        comment: r.comment,
+        createdAt: r.createdAt,
+        studentName: userById.get(r.userId)?.name ?? 'Student',
+        testTitle: testById.get(r.testId)?.title ?? 'Unknown test',
+      }))
+
+    return res.json({
+      filters: { days },
+      summary: npsStats(rows),
+      distribution,
+      byTest,
+      trend,
+      comments,
+    })
+  } catch (err) {
+    console.error('GET /api/admin/nps error:', err)
+    return res.status(500).json({ error: 'Failed to load NPS' })
+  }
+})
+
 export default router

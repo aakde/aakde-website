@@ -2,7 +2,12 @@ import { COOKIE, findSessionUser } from '../lib/session.js'
 
 // Runs on every request: sets req.user to the signed-in user, or null
 export async function loadUser(req, _res, next) {
-  req.user = await findSessionUser(req.cookies?.[COOKIE])
+  try {
+    req.user = await findSessionUser(req.cookies?.[COOKIE])
+  } catch (err) {
+    console.error('loadUser failed:', err)
+    req.user = null
+  }
   next()
 }
 

@@ -2,9 +2,11 @@ import { Router } from 'express'
 import { db } from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { utcText } from '../lib/time.js'
+import { randomUUID } from 'node:crypto'
 
 const router = Router()
 const P = db.orm.public
+const NPS_COMMENT_MAX = 1000
 
 function setsEqual(a = [], b = []) {
   if (a.length !== b.length) return false
@@ -227,5 +229,52 @@ router.get('/attempts/me', requireAuth, async (req, res) => {
     return res.status(500).json({ error: 'Failed to load attempt history' })
   }
 })
+
+// POST /api/attempts/:attemptId/nps -> save the student's NPS rating for a finished attempt
+// Body: { score: 0..10, comment?: string }
+router.post('/attempts/:attemptId/nps', requireAuth, async (req, res) => {
+  try {
+    const userId = req.user.id
+    const { attemptId } = req.params
+
+    const score = Number(req.body?.score)
+    if (!Number.isInteger(score) || score < 0 || score > 10) {
+      return res.status(400).json({ error: 'Score must be a whole number from 0 to 10' })
+    }
+
+    const rawComment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : ''
+    const comment = rawComment ? rawComment.slice(0, NPS_COMMENT_MAX) : null
+
+    const attempt = await P.Attempt.where({ id: attemptId }).first()
+    if (!attempt) return res.status(404).json({ error: 'Attempt not found' })
+    if (attempt.userId !== userId) {
+      return res.status(403).json({ error: 'You do not have access to this attempt' })
+    }
+    if (attempt.status === 'IN_PROGRESS') {
+      return res.status(409).json({ error: 'ATTEMPT_NOT_SUBMITTED' })
+    }
+
+    const existing = await P.NpsResponse.where({ attemptId }).first()
+    if (existing) {
+      return res.status(409).json({ error: 'NPS_ALREADY_SUBMITTED', score: existing.score })
+    }
+
+    await P.NpsResponse.create({
+      id: randomUUID(),
+      attemptId,
+      userId,
+      testId: attempt.testId,
+      score,
+      comment,
+      createdAt: toUtcTimestampString(new Date()),
+    })
+
+    return res.status(201).json({ ok: true, score })
+  } catch (err) {
+    console.error('POST /api/attempts/:attemptId/nps error:', err)
+    return res.status(500).json({ error: 'Failed to save feedback' })
+  }
+})
+
 
 export default router

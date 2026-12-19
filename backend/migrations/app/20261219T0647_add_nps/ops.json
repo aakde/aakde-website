@@ -1,0 +1,362 @@
+[
+  {
+    "id": "addNativeEnumValue.TokenType.LOGIN_OTP",
+    "label": "Add value \"LOGIN_OTP\" to enum type \"TokenType\"",
+    "summary": "Adds value \"LOGIN_OTP\" to enum type \"TokenType\". A newly added enum value cannot be used until the transaction that adds it commits, so a migration that both appends a value and uses it in the same step will fail at apply.",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "TokenType"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure enum type \"TokenType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_type\" AS \"t\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"t\".\"typtype\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TokenType",
+          "e"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "enum type \"TokenType\""
+        }
+      },
+      {
+        "description": "ensure value \"LOGIN_OTP\" is absent from enum type \"TokenType\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TokenType",
+          "LOGIN_OTP"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "value \"LOGIN_OTP\" in enum type \"TokenType\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add value \"LOGIN_OTP\" to enum type \"TokenType\"",
+        "sql": "ALTER TYPE \"public\".\"TokenType\" ADD VALUE 'LOGIN_OTP'"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify value \"LOGIN_OTP\" exists on enum type \"TokenType\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TokenType",
+          "LOGIN_OTP"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "value \"LOGIN_OTP\" in enum type \"TokenType\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.NpsResponse",
+    "label": "Create table \"NpsResponse\"",
+    "summary": "Creates table \"NpsResponse\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "NpsResponse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"NpsResponse\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"NpsResponse\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"NpsResponse\"",
+        "sql": "CREATE TABLE \"public\".\"NpsResponse\" (\n  \"attemptId\" text NOT NULL,\n  \"comment\" text,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"score\" int4 NOT NULL,\n  \"testId\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"NpsResponse\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"NpsResponse\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.NpsResponse.NpsResponse_attemptId_key",
+    "label": "Create index \"NpsResponse_attemptId_key\" on \"NpsResponse\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "NpsResponse_attemptId_key",
+        "table": "NpsResponse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"NpsResponse_attemptId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse_attemptId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"NpsResponse_attemptId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"NpsResponse_attemptId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"NpsResponse_attemptId_key\" ON \"public\".\"NpsResponse\" (\"attemptId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"NpsResponse_attemptId_key\" exists on \"NpsResponse\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse_attemptId_key\"",
+          "i",
+          "I",
+          "\"public\".\"NpsResponse\"",
+          "btree",
+          "[\"attemptId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.NpsResponse.NpsResponse_createdAt_idx",
+    "label": "Create index \"NpsResponse_createdAt_idx\" on \"NpsResponse\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "NpsResponse_createdAt_idx",
+        "table": "NpsResponse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"NpsResponse_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"NpsResponse_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"NpsResponse_createdAt_idx\"",
+        "sql": "CREATE INDEX \"NpsResponse_createdAt_idx\" ON \"public\".\"NpsResponse\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"NpsResponse_createdAt_idx\" exists on \"NpsResponse\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse_createdAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"NpsResponse\"",
+          "btree",
+          "[\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.NpsResponse.NpsResponse_testId_idx",
+    "label": "Create index \"NpsResponse_testId_idx\" on \"NpsResponse\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "NpsResponse_testId_idx",
+        "table": "NpsResponse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"NpsResponse_testId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse_testId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"NpsResponse_testId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"NpsResponse_testId_idx\"",
+        "sql": "CREATE INDEX \"NpsResponse_testId_idx\" ON \"public\".\"NpsResponse\" (\"testId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"NpsResponse_testId_idx\" exists on \"NpsResponse\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"NpsResponse_testId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"NpsResponse\"",
+          "btree",
+          "[\"testId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.NpsResponse.NpsResponse_attemptId_fkey",
+    "label": "Add foreign key \"NpsResponse_attemptId_fkey\" on \"NpsResponse\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "NpsResponse_attemptId_fkey",
+        "table": "NpsResponse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"NpsResponse_attemptId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "NpsResponse_attemptId_fkey",
+          "public",
+          "\"public\".\"NpsResponse\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"NpsResponse_attemptId_fkey\" on \"NpsResponse\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"NpsResponse_attemptId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"NpsResponse\"\nADD CONSTRAINT \"NpsResponse_attemptId_fkey\"\nFOREIGN KEY (\"attemptId\")\nREFERENCES \"public\".\"Attempt\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"NpsResponse_attemptId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "NpsResponse_attemptId_fkey",
+          "public",
+          "\"public\".\"NpsResponse\"",
+          "f",
+          "[\"attemptId\"]",
+          "\"public\".\"Attempt\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.NpsResponse.NpsResponse_userId_fkey",
+    "label": "Add foreign key \"NpsResponse_userId_fkey\" on \"NpsResponse\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "NpsResponse_userId_fkey",
+        "table": "NpsResponse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"NpsResponse_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "NpsResponse_userId_fkey",
+          "public",
+          "\"public\".\"NpsResponse\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"NpsResponse_userId_fkey\" on \"NpsResponse\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"NpsResponse_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"NpsResponse\"\nADD CONSTRAINT \"NpsResponse_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"NpsResponse_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "NpsResponse_userId_fkey",
+          "public",
+          "\"public\".\"NpsResponse\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  }
+]

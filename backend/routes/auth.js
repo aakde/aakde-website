@@ -33,14 +33,7 @@ const otpVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many invalid code attempts. Please try again later.' },
-})
-
-const loginOtpVerifyLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: true,
+  skipSuccessfulRequests: true,
   legacyHeaders: false,
   keyGenerator: (req) => clean(req.body?.email).toLowerCase() || 'none',
   message: { error: 'Too many invalid code attempts. Please try again later.' },
@@ -177,6 +170,7 @@ router.post('/verify-otp', otpVerifyLimiter, async (req, res) => {
 
   const user = await P.User.where({ email }).first()
   if (!user) return res.status(400).json({ error: 'Invalid or expired verification code.' })
+  if (user.status !== 'ACTIVE') return res.status(403).json({ error: 'This account is suspended. Please contact support.' })
 
   const check = await consumeTokenOtp({ userId: user.id, type: 'EMAIL_VERIFY', otp: code })
   if (!check.ok) return res.status(400).json({ error: check.error })
@@ -244,7 +238,7 @@ router.post('/login-otp/request', otpSendLimiter, async (req, res) => {
 })
 
 // POST /api/auth/login-otp/verify  { email, otp }
-router.post('/login-otp/verify', loginOtpVerifyLimiter, async (req, res) => {
+router.post('/login-otp/verify',  otpVerifyLimiter, async (req, res) => {
   const email = clean(req.body?.email).toLowerCase()
   const code = clean(req.body?.otp)
 

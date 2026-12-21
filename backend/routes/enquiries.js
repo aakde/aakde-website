@@ -2,7 +2,8 @@ import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { randomUUID } from 'node:crypto'
 import { db } from '../db.js'
-import { requireRole } from '../middleware/auth.js'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import { sendMail } from '../lib/mailer.js'
 
 const router = Router()
 const P = db.orm.public
@@ -40,10 +41,53 @@ function validate(body) {
   return { values: { name, email, phone, subject, program, topic, message }, errors }
 }
 
+const oneLine = (value) => String(value ?? '').replace(/[\r\n]+/g, ' ').trim()
+const INBOX = process.env.ENQUIRY_NOTIFY_TO || 'contact@aakde.com'
+
+async function sendEnquiryEmails(v) {
+  const results = await Promise.allSettled([
+    // 1. alert to the AAKDE contact inbox
+    sendMail({
+      to: INBOX,
+      replyTo: v.email,
+      subject: `New enquiry: ${oneLine(v.subject) || oneLine(v.topic)} (${oneLine(v.name)})`,
+      text: [
+        `Name: ${v.name}`,
+        `Email: ${v.email}`,
+        `Mobile: ${v.phone || '-'}`,
+        `Topic: ${v.topic}`,
+        `Program: ${v.program || '-'}`,
+        `Subject: ${v.subject || '-'}`,
+        '',
+        v.message,
+      ].join('\n'),
+    }),
+    // 2. thank-you to the visitor
+    sendMail({
+      to: v.email,
+      replyTo: INBOX,
+      subject: 'Thanks for contacting AAKDE',
+      text:
+        `Hi ${oneLine(v.name)},\n\n` +
+        `Thank you for your enquiry. We have received your message and will get back to you soon.\n\n` +
+        `Your message:\n${v.message}\n\n` +
+        `Regards,\nTeam AAKDE`,
+    }),
+  ])
+  results.forEach((r, i) => {
+    if (r.status === 'rejected') {
+      console.error(`Enquiry email ${i === 0 ? 'to inbox' : 'to visitor'} failed:`, r.reason)
+    }
+  })
+}
+
 // POST /api/enquiries  { name, email, mobile?, subject?, message, topic?, program? }
-router.post('/enquiries', limiter, async (req, res) => {
+router.post('/enquiries', requireAuth, limiter, async (req, res) => {
   const { values, errors } = validate(req.body ?? {})
   if (Object.keys(errors).length) return res.status(400).json({ errors })
+
+  // Use the verified account email, not whatever was typed in the form
+  values.email = String(req.user.email).toLowerCase()
 
   await P.ContactMessage.create({
     id: randomUUID(),
@@ -55,6 +99,8 @@ router.post('/enquiries', limiter, async (req, res) => {
     topic: values.topic,
     ...(values.program && { program: values.program }),
   })
+
+  sendEnquiryEmails(values).catch((err) => console.error('Enquiry emails failed:', err))
   res.status(201).json({ ok: true })
 })
 

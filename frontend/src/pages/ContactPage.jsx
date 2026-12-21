@@ -1,7 +1,8 @@
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
 import useForm from '../hooks/useForm'
+import useAuth from '../hooks/useAuth'
 import { api } from '../lib/api'
 
 function validate(f) {
@@ -22,11 +23,34 @@ const SUBJECTS = {
 }
 
 export default function ContactPage() {
+  const { user, isLoggedIn, ready } = useAuth()
+  const location = useLocation()
+
+  if (!ready) return <p role="status" className="p-10 text-soft">Checking your session…</p>
+  if (!isLoggedIn) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname + location.search, reason: 'enquiry-login' }}
+      />
+    )
+  }
+  return <ContactForm user={user} />
+}
+
+function ContactForm({ user }) {
   const [params] = useSearchParams()
   const topic = params.get('topic') ?? 'general'
   const program = params.get('program') ?? ''
   const subject = program ? `Enquiry about ${program}` : SUBJECTS[topic] ?? ''
-  const empty = { name: '', email: '', mobile: '', subject, message: '' }
+  const empty = {
+    name: user?.name ?? '',
+    email: user?.email ?? '',
+    mobile: user?.phone ?? '',
+    subject,
+    message: '',
+  }
 
   const { submit, props, sent, loading, formError } = useForm(empty, validate, (f) =>
     api('/enquiries', { method: 'POST', body: { ...f, topic, program } })

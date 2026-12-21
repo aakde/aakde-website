@@ -78,6 +78,10 @@ export default function Login() {
     </p>
   )
 
+  const enquiryNote = state?.reason === 'enquiry-login' && (
+    <p className="mb-5 text-sm text-soft">Please log in to send us an enquiry.</p>
+  )
+
   if (step === 'code') {
     return (
       <AuthLayout
@@ -128,6 +132,7 @@ export default function Login() {
       footer={<>New to AAKDE? <Link to="/register" state={state} className="font-semibold text-main hover:underline">Create an account</Link></>}
     >
       {demoNote}
+      {enquiryNote}
       <form onSubmit={(e) => { e.preventDefault(); sendCode() }} noValidate className="grid gap-5">
         <div>
           <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium">Email</label>

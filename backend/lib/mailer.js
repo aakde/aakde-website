@@ -10,10 +10,10 @@ const transporter = nodemailer.createTransport({
   },
 })
 
-export async function sendMail({ to, subject, text, html }) {
-  const from = process.env.MAIL_FROM || process.env.SMTP_USER
+export async function sendMail({ to, subject, text, html, replyTo, from: fromOverride }) {
+  const from = fromOverride || process.env.MAIL_FROM || process.env.SMTP_USER
   if (!from || !process.env.SMTP_HOST) {
     throw new Error('Email transport is not configured (SMTP_HOST / MAIL_FROM missing).')
   }
-  await transporter.sendMail({ from, to, subject, text, html })
+  await transporter.sendMail({ from, to, subject, text, html, ...(replyTo && { replyTo }) })
 }

@@ -40,8 +40,16 @@
       "model": "Question",
       "namespace": "public"
     },
+    "QuestionExam": {
+      "model": "QuestionExam",
+      "namespace": "public"
+    },
     "QuestionOption": {
       "model": "QuestionOption",
+      "namespace": "public"
+    },
+    "QuestionPaper": {
+      "model": "QuestionPaper",
       "namespace": "public"
     },
     "Session": {
@@ -725,6 +733,21 @@
                   "namespace": "public"
                 }
               },
+              "questionLinks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "examId"
+                  ]
+                },
+                "to": {
+                  "model": "QuestionExam",
+                  "namespace": "public"
+                }
+              },
               "questions": {
                 "cardinality": "1:N",
                 "on": {
@@ -1164,6 +1187,21 @@
                   "namespace": "public"
                 }
               },
+              "questionLinks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paperId"
+                  ]
+                },
+                "to": {
+                  "model": "QuestionPaper",
+                  "namespace": "public"
+                }
+              },
               "questions": {
                 "cardinality": "1:N",
                 "on": {
@@ -1438,6 +1476,21 @@
                   "namespace": "public"
                 }
               },
+              "examLinks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "questionId"
+                  ]
+                },
+                "to": {
+                  "model": "QuestionExam",
+                  "namespace": "public"
+                }
+              },
               "inTests": {
                 "cardinality": "1:N",
                 "on": {
@@ -1496,6 +1549,21 @@
                 },
                 "to": {
                   "model": "Paper",
+                  "namespace": "public"
+                }
+              },
+              "paperLinks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "questionId"
+                  ]
+                },
+                "to": {
+                  "model": "QuestionPaper",
                   "namespace": "public"
                 }
               },
@@ -1560,6 +1628,70 @@
               },
               "namespaceId": "public",
               "table": "Question"
+            }
+          },
+          "QuestionExam": {
+            "fields": {
+              "examId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "questionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "exam": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "examId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Exam",
+                  "namespace": "public"
+                }
+              },
+              "question": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "questionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Question",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "examId": {
+                  "column": "examId"
+                },
+                "questionId": {
+                  "column": "questionId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "QuestionExam"
             }
           },
           "QuestionOption": {
@@ -1638,6 +1770,70 @@
               },
               "namespaceId": "public",
               "table": "QuestionOption"
+            }
+          },
+          "QuestionPaper": {
+            "fields": {
+              "paperId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "questionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "paper": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "paperId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Paper",
+                  "namespace": "public"
+                }
+              },
+              "question": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "questionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Question",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "paperId": {
+                  "column": "paperId"
+                },
+                "questionId": {
+                  "column": "questionId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "QuestionPaper"
             }
           },
           "Session": {
@@ -3849,6 +4045,77 @@
               },
               "uniques": []
             },
+            "QuestionExam": {
+              "columns": {
+                "examId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "questionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "questionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "QuestionExam"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Question"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "QuestionExam_examId_idx"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "examId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "QuestionExam"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Exam"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "examId"
+                  ],
+                  "name": "QuestionExam_examId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "questionId",
+                  "examId"
+                ]
+              },
+              "uniques": []
+            },
             "QuestionOption": {
               "columns": {
                 "id": {
@@ -3917,6 +4184,77 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "QuestionPaper": {
+              "columns": {
+                "paperId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "questionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "questionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "QuestionPaper"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Question"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "QuestionPaper_paperId_idx"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "paperId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "QuestionPaper"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Paper"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "paperId"
+                  ],
+                  "name": "QuestionPaper_paperId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "questionId",
+                  "paperId"
                 ]
               },
               "uniques": []
@@ -4705,7 +5043,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1afec1a6816d2ce1954be9d5eff0164850a316b4e052c47258b642ab73d6f38e"
+    "storageHash": "e1f478dcfa8524a76b3a6b67899c3959986c3f8373ddbc2a9f2b902a32f186bd"
   },
   "execution": {
     "executionHash": "fbb7fe982fcd49fad3a7f698819bcd014c1248c1587d4ad18e87d68cd8b74c3e",

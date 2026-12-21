@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../lib/api'
 import useAuth from '../../hooks/useAuth'
 import { DASH } from '../../components/ui'
@@ -9,6 +9,11 @@ const EMPTY_FORM = {
   id: null,
   text: '',
   topicId: '',
+  examId: '',
+  paperId: '',
+  examIds: [],
+  paperIds: [],
+  updatedAt: '',
   type: 'SINGLE_CHOICE',
   difficulty: 'MEDIUM',
   status: 'PUBLISHED',
@@ -27,6 +32,21 @@ const EMPTY_FORM = {
 const ghostBtn = 'btn border border-main/30 px-4 py-2 text-sm text-main hover:bg-main/10'
 const isMultiType = (type) => type === 'MULTIPLE_SELECT' || type === 'MSQ'
 const isNumericType = (type) => type === 'NUMERICAL'
+
+function topicOptions(topics) {
+  const byId = new Map(topics.map((t) => [t.id, t]))
+  return topics
+    .map((t) => {
+      const parts = [t.name]
+      let p = t.parentId ? byId.get(t.parentId) : null
+      for (let i = 0; p && i < 5; i++) {
+        parts.unshift(p.name)
+        p = p.parentId ? byId.get(p.parentId) : null
+      }
+      return { id: t.id, label: parts.join(' › ') }
+    })
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
 
 function normalizeMathText(raw = '') {
   let s = String(raw)
@@ -101,7 +121,7 @@ function MathPreviewBox({ label, value, placeholder = 'Preview appears here…',
         className={`flex items-center overflow-x-auto border ${DASH} bg-paper/60 px-3 py-2 text-sm ${minHeight}`}
       >
         {trimmed ? (
-          <div className="w-full leading-relaxed">
+          <div key={trimmed} className="w-full leading-relaxed">
             <MathLineText text={trimmed} />
           </div>
         ) : (
@@ -118,6 +138,7 @@ export default function AdminQuestions() {
   const [questions, setQuestions] = useState(null)
   const [topics, setTopics] = useState([])
   const [exams, setExams] = useState([])
+  const [papers, setPapers] = useState([])
   const [totalQuestions, setTotalQuestions] = useState(0)
   const [search, setSearch] = useState('')
   const [topicFilter, setTopicFilter] = useState('')
@@ -143,6 +164,25 @@ export default function AdminQuestions() {
   examFilterRef.current = examFilter
   pageRef.current = page
 
+  const topicChoices = useMemo(() => topicOptions(topics), [topics])
+  const papersByExam = useMemo(() => {
+    const map = new Map()
+    for (const p of papers) {
+      const list = map.get(p.examId) ?? []
+      list.push(p)
+      map.set(p.examId, list)
+    }
+    return map
+  }, [papers])
+
+  const shownExams = useMemo(() => {
+    if (form.examIds?.length) {
+      const set = new Set(form.examIds)
+      return exams.filter((e) => set.has(e.id))
+    }
+    return form.exams?.length ? form.exams : []
+  }, [exams, form.examIds, form.exams])
+
   const copyQuestionId = (id) => {
     if (!id || !navigator?.clipboard) return
     navigator.clipboard
@@ -156,8 +196,8 @@ export default function AdminQuestions() {
 
   const handleError = useCallback(
     (err) => {
-      if (err?.status === 401 || err?.status === 403) Promise.resolve(logout()).catch(() => {})
-      else setError(err?.message || 'Request failed')
+      if (err?.status === 401) Promise.resolve(logout()).catch(() => {})
+      else setError(err?.payload?.error || err?.message || 'Request failed')
     },
     [logout]
   )
@@ -198,6 +238,7 @@ export default function AdminQuestions() {
         setQuestions(list)
         setTopics(Array.isArray(data?.topics) ? data.topics : [])
         setExams(Array.isArray(data?.exams) ? data.exams : [])
+        setPapers(Array.isArray(data?.papers) ? data.papers : [])
         setTotalQuestions(parsedTotal)
         if (pageRef.current !== nextValidPage) {
           setPage(nextValidPage)
@@ -261,10 +302,29 @@ export default function AdminQuestions() {
   const startEdit = (q) => {
     setNotice('')
     setError('')
+    const paperIds = Array.isArray(q.paperIds)
+      ? q.paperIds
+      : q.paperId
+        ? [q.paperId]
+        : []
+    const examIds = Array.isArray(q.examIds)
+      ? q.examIds
+      : [
+          ...new Set([
+            ...(q.examId ? [q.examId] : []),
+            ...paperIds.map((pid) => papers.find((p) => p.id === pid)?.examId).filter(Boolean),
+          ]),
+        ]
+
     setForm({
       id: q.id,
       text: q.text ?? '',
       topicId: q.topicId ?? '',
+      examId: q.examId ?? examIds[0] ?? '',
+      paperId: q.paperId ?? paperIds[0] ?? '',
+      examIds,
+      paperIds,
+      updatedAt: q.updatedAt ?? '',
       type: q.type ?? 'SINGLE_CHOICE',
       difficulty: q.difficulty ?? 'MEDIUM',
       status: q.status ?? 'PUBLISHED',
@@ -341,10 +401,15 @@ export default function AdminQuestions() {
       const payload = {
         text: String(form.text ?? '').trim(),
         topicId: form.topicId,
+        examIds: form.examIds,
+        paperIds: form.paperIds,
+        examId: form.examIds[0] || null,
+        paperId: form.paperIds[0] || null,
         type: form.type,
         difficulty: form.difficulty,
         status: form.status,
         explanation: String(form.explanation ?? '').trim(),
+        ...(form.id && form.updatedAt ? { updatedAt: form.updatedAt } : {}),
         ...(isNumericType(form.type)
           ? {
               numericAnswer: form.numericAnswer === '' ? null : Number(form.numericAnswer),
@@ -357,16 +422,32 @@ export default function AdminQuestions() {
         const res = await api(`/admin/questions/${form.id}`, { method: 'PATCH', body: payload })
         setNotice('Question updated.')
         if (res?.question) {
+          const saved = res.question
           setForm((prev) => ({
             ...prev,
-            exams: Array.isArray(res.question.exams) ? res.question.exams : prev.exams,
+            examId: saved.examId ?? '',
+            paperId: saved.paperId ?? '',
+            examIds: Array.isArray(saved.examIds) ? saved.examIds : prev.examIds,
+            paperIds: Array.isArray(saved.paperIds) ? saved.paperIds : prev.paperIds,
+            exams: Array.isArray(saved.exams) ? saved.exams : prev.exams,
+            updatedAt: saved.updatedAt ?? prev.updatedAt,
           }))
         }
         await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter, eVal: examFilter })
       } else {
-        await api('/admin/questions', { method: 'POST', body: payload })
+        const res = await api('/admin/questions', { method: 'POST', body: payload })
+        const saved = res?.question
         setNotice('Question created.')
-        setForm({ ...EMPTY_FORM, topicId: form.topicId })
+        setForm({
+          ...EMPTY_FORM,
+          topicId: form.topicId,
+          examId: saved?.examId ?? form.examIds[0] ?? '',
+          paperId: saved?.paperId ?? form.paperIds[0] ?? '',
+          examIds: Array.isArray(saved?.examIds) ? saved.examIds : form.examIds,
+          paperIds: Array.isArray(saved?.paperIds) ? saved.paperIds : form.paperIds,
+          exams: Array.isArray(saved?.exams) ? saved.exams : [],
+          difficulty: form.difficulty,
+        })
         setPage(1)
         await fetchRef.current({ nextPage: 1, qVal: search, tVal: topicFilter, eVal: examFilter })
       }
@@ -431,8 +512,8 @@ export default function AdminQuestions() {
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-medium text-soft">Exams:</span>
-            {form.exams?.length > 0 ? (
-              form.exams.map((ex) => (
+            {shownExams?.length > 0 ? (
+              shownExams.map((ex) => (
                 <span
                   key={ex.id}
                   className="rounded-full border border-main/25 bg-main/5 px-2.5 py-0.5 text-[11px] font-medium text-main"
@@ -446,6 +527,70 @@ export default function AdminQuestions() {
           </div>
         </div>
 
+        <fieldset className="grid gap-3">
+          <legend className="text-sm font-medium">Exams and papers</legend>
+          {exams.map((ex) => {
+            const exPapers = papersByExam.get(ex.id) ?? []
+            const on = form.examIds.includes(ex.id)
+            return (
+              <div key={ex.id} className={`border ${DASH} p-3`}>
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() =>
+                      setForm((f) => {
+                        const nextOn = !f.examIds.includes(ex.id)
+                        const nextExamIds = nextOn
+                          ? [...f.examIds, ex.id]
+                          : f.examIds.filter((id) => id !== ex.id)
+                        const dropPaperIds = new Set(exPapers.map((p) => p.id))
+                        const nextPaperIds = nextOn
+                          ? f.paperIds
+                          : f.paperIds.filter((id) => !dropPaperIds.has(id))
+                        return {
+                          ...f,
+                          examIds: nextExamIds,
+                          paperIds: nextPaperIds,
+                          examId: nextExamIds[0] ?? '',
+                          paperId: nextPaperIds[0] ?? '',
+                        }
+                      })
+                    }
+                  />
+                  {ex.name}
+                </label>
+                {on && exPapers.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 pl-6 text-sm">
+                    {exPapers.map((p) => (
+                      <label key={p.id} className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={form.paperIds.includes(p.id)}
+                          onChange={() =>
+                            setForm((f) => {
+                              const exists = f.paperIds.includes(p.id)
+                              const nextPaperIds = exists
+                                ? f.paperIds.filter((id) => id !== p.id)
+                                : [...f.paperIds, p.id]
+                              return {
+                                ...f,
+                                paperIds: nextPaperIds,
+                                paperId: nextPaperIds[0] ?? '',
+                              }
+                            })
+                          }
+                        />
+                        {p.name}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </fieldset>
+
         <div className="grid gap-4 md:grid-cols-4">
           <label className="grid min-w-0 gap-1 text-sm">
             <span>Topic</span>
@@ -454,8 +599,8 @@ export default function AdminQuestions() {
               onChange={(e) => setForm({ ...form, topicId: e.target.value })}
               className={`w-full min-w-0 border ${DASH} bg-paper px-3 py-2`}
             >
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
+              {topicChoices.map((t) => (
+                <option key={t.id} value={t.id}>{t.label}</option>
               ))}
             </select>
           </label>
@@ -667,8 +812,8 @@ export default function AdminQuestions() {
             className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
           >
             <option value="">All topics</option>
-            {topics.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+            {topicChoices.map((t) => (
+              <option key={t.id} value={t.id}>{t.label}</option>
             ))}
           </select>
           <button
@@ -707,7 +852,7 @@ export default function AdminQuestions() {
       <div ref={listRef} className="mt-6 grid gap-4">
         {questions === null && <p className="text-soft">Loading questions…</p>}
         {visibleQuestions.map((q) => (
-          <article key={q.id} className={`border ${DASH} p-5`}>
+          <article key={`${q.id}-${q.updatedAt}`} className={`border ${DASH} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2 font-semibold uppercase">
                 <span>{q.topicName} · {q.type} · {q.difficulty}</span>

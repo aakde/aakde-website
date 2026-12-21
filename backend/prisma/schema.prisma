@@ -1,5 +1,4 @@
-
-  generator client {
+generator client {
   provider = "prisma-client-js"
 }
 
@@ -33,8 +32,8 @@ model User {
   emailVerifiedAt DateTime?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
-  
-  nps NpsResponse[]
+
+  nps      NpsResponse[]
   sessions Session[]
   tokens   VerificationToken[]
   attempts Attempt[]
@@ -95,9 +94,10 @@ model Exam {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  papers    Paper[]
-  questions Question[]
-  tests Test[]
+  papers        Paper[]
+  questions     Question[]
+  questionLinks QuestionExam[]
+  tests         Test[]
 }
 
 model Paper {
@@ -107,9 +107,10 @@ model Paper {
   name      String
   sortOrder Int    @default(0)
 
-  exam      Exam       @relation(fields: [examId], references: [id], onDelete: Cascade)
-  questions Question[]
-  tests     Test[]
+  exam          Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questions     Question[]
+  questionLinks QuestionPaper[]
+  tests         Test[]
 
   @@unique([examId, slug])
   @@index([examId])
@@ -163,8 +164,7 @@ enum Difficulty {
   HARD
 }
 
-
-  model Question {
+model Question {
   id               String         @id @default(cuid())
   examId           String?
   paperId          String?
@@ -179,16 +179,40 @@ enum Difficulty {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  exam    Exam?            @relation(fields: [examId], references: [id])
-  paper   Paper?           @relation(fields: [paperId], references: [id])
-  topic   Topic            @relation(fields: [topicId], references: [id])
-  options QuestionOption[]
-  inTests TestQuestion[]
-  items   AttemptItem[]
+  exam       Exam?           @relation(fields: [examId], references: [id])
+  paper      Paper?          @relation(fields: [paperId], references: [id])
+  topic      Topic           @relation(fields: [topicId], references: [id])
+  options    QuestionOption[]
+  examLinks  QuestionExam[]
+  paperLinks QuestionPaper[]
+  inTests    TestQuestion[]
+  items      AttemptItem[]
 
   @@index([examId, paperId, status])
   @@index([topicId, status])
-} 
+}
+
+model QuestionExam {
+  questionId String
+  examId     String
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  exam     Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, examId])
+  @@index([examId])
+}
+
+model QuestionPaper {
+  questionId String
+  paperId    String
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  paper    Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, paperId])
+  @@index([paperId])
+}
 
 model QuestionOption {
   id         String  @id @default(cuid())
@@ -218,13 +242,13 @@ model Test {
   currency        String        @default("INR")
   durationMinutes Int
   instructions    String?
-  blueprint       Json?         // [{ "label": "Inference", "topicIds": ["..."], "count": 20, "marks": 1, "negativeMarks": 0.333333 }]
+  blueprint       Json? // [{ "label": "Inference", "topicIds": ["..."], "count": 20, "marks": 1, "negativeMarks": 0.333333 }]
   status          PublishStatus @default(DRAFT)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   exam      Exam           @relation(fields: [examId], references: [id])
-  paper    Paper?         @relation(fields: [paperId], references: [id])
+  paper     Paper?         @relation(fields: [paperId], references: [id])
   questions TestQuestion[]
   attempts  Attempt[]
   orders    Order[]
@@ -320,7 +344,7 @@ model Attempt {
   correctCount Int?
   wrongCount   Int?
   skippedCount Int?
-  nps NpsResponse?
+  nps          NpsResponse?
 
   user  User?  @relation(fields: [userId], references: [id])
   test  Test   @relation(fields: [testId], references: [id])

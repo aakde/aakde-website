@@ -1,0 +1,404 @@
+[
+  {
+    "id": "table.QuestionExam",
+    "label": "Create table \"QuestionExam\"",
+    "summary": "Creates table \"QuestionExam\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "QuestionExam"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"QuestionExam\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionExam\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"QuestionExam\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"QuestionExam\"",
+        "sql": "CREATE TABLE \"public\".\"QuestionExam\" (\n  \"examId\" text NOT NULL,\n  \"questionId\" text NOT NULL,\n  PRIMARY KEY (\"questionId\", \"examId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"QuestionExam\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionExam\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"QuestionExam\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.QuestionPaper",
+    "label": "Create table \"QuestionPaper\"",
+    "summary": "Creates table \"QuestionPaper\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "QuestionPaper"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"QuestionPaper\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionPaper\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"QuestionPaper\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"QuestionPaper\"",
+        "sql": "CREATE TABLE \"public\".\"QuestionPaper\" (\n  \"paperId\" text NOT NULL,\n  \"questionId\" text NOT NULL,\n  PRIMARY KEY (\"questionId\", \"paperId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"QuestionPaper\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionPaper\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"QuestionPaper\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.QuestionExam.QuestionExam_examId_idx",
+    "label": "Create index \"QuestionExam_examId_idx\" on \"QuestionExam\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "QuestionExam_examId_idx",
+        "table": "QuestionExam"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"QuestionExam_examId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionExam_examId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"QuestionExam_examId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"QuestionExam_examId_idx\"",
+        "sql": "CREATE INDEX \"QuestionExam_examId_idx\" ON \"public\".\"QuestionExam\" (\"examId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"QuestionExam_examId_idx\" exists on \"QuestionExam\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionExam_examId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"QuestionExam\"",
+          "btree",
+          "[\"examId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.QuestionPaper.QuestionPaper_paperId_idx",
+    "label": "Create index \"QuestionPaper_paperId_idx\" on \"QuestionPaper\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "QuestionPaper_paperId_idx",
+        "table": "QuestionPaper"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"QuestionPaper_paperId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionPaper_paperId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"QuestionPaper_paperId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"QuestionPaper_paperId_idx\"",
+        "sql": "CREATE INDEX \"QuestionPaper_paperId_idx\" ON \"public\".\"QuestionPaper\" (\"paperId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"QuestionPaper_paperId_idx\" exists on \"QuestionPaper\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"QuestionPaper_paperId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"QuestionPaper\"",
+          "btree",
+          "[\"paperId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.QuestionExam.QuestionExam_questionId_fkey",
+    "label": "Add foreign key \"QuestionExam_questionId_fkey\" on \"QuestionExam\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "QuestionExam_questionId_fkey",
+        "table": "QuestionExam"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"QuestionExam_questionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "QuestionExam_questionId_fkey",
+          "public",
+          "\"public\".\"QuestionExam\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"QuestionExam_questionId_fkey\" on \"QuestionExam\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"QuestionExam_questionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"QuestionExam\"\nADD CONSTRAINT \"QuestionExam_questionId_fkey\"\nFOREIGN KEY (\"questionId\")\nREFERENCES \"public\".\"Question\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"QuestionExam_questionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "QuestionExam_questionId_fkey",
+          "public",
+          "\"public\".\"QuestionExam\"",
+          "f",
+          "[\"questionId\"]",
+          "\"public\".\"Question\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.QuestionExam.QuestionExam_examId_fkey",
+    "label": "Add foreign key \"QuestionExam_examId_fkey\" on \"QuestionExam\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "QuestionExam_examId_fkey",
+        "table": "QuestionExam"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"QuestionExam_examId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "QuestionExam_examId_fkey",
+          "public",
+          "\"public\".\"QuestionExam\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"QuestionExam_examId_fkey\" on \"QuestionExam\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"QuestionExam_examId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"QuestionExam\"\nADD CONSTRAINT \"QuestionExam_examId_fkey\"\nFOREIGN KEY (\"examId\")\nREFERENCES \"public\".\"Exam\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"QuestionExam_examId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "QuestionExam_examId_fkey",
+          "public",
+          "\"public\".\"QuestionExam\"",
+          "f",
+          "[\"examId\"]",
+          "\"public\".\"Exam\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.QuestionPaper.QuestionPaper_questionId_fkey",
+    "label": "Add foreign key \"QuestionPaper_questionId_fkey\" on \"QuestionPaper\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "QuestionPaper_questionId_fkey",
+        "table": "QuestionPaper"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"QuestionPaper_questionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "QuestionPaper_questionId_fkey",
+          "public",
+          "\"public\".\"QuestionPaper\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"QuestionPaper_questionId_fkey\" on \"QuestionPaper\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"QuestionPaper_questionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"QuestionPaper\"\nADD CONSTRAINT \"QuestionPaper_questionId_fkey\"\nFOREIGN KEY (\"questionId\")\nREFERENCES \"public\".\"Question\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"QuestionPaper_questionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "QuestionPaper_questionId_fkey",
+          "public",
+          "\"public\".\"QuestionPaper\"",
+          "f",
+          "[\"questionId\"]",
+          "\"public\".\"Question\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.QuestionPaper.QuestionPaper_paperId_fkey",
+    "label": "Add foreign key \"QuestionPaper_paperId_fkey\" on \"QuestionPaper\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "QuestionPaper_paperId_fkey",
+        "table": "QuestionPaper"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"QuestionPaper_paperId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "QuestionPaper_paperId_fkey",
+          "public",
+          "\"public\".\"QuestionPaper\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"QuestionPaper_paperId_fkey\" on \"QuestionPaper\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"QuestionPaper_paperId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"QuestionPaper\"\nADD CONSTRAINT \"QuestionPaper_paperId_fkey\"\nFOREIGN KEY (\"paperId\")\nREFERENCES \"public\".\"Paper\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"QuestionPaper_paperId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "QuestionPaper_paperId_fkey",
+          "public",
+          "\"public\".\"QuestionPaper\"",
+          "f",
+          "[\"paperId\"]",
+          "\"public\".\"Paper\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

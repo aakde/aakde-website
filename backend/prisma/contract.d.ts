@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e1f478dcfa8524a76b3a6b67899c3959986c3f8373ddbc2a9f2b902a32f186bd'>;
+  StorageHashBase<'b5f8872631e46f4344d9a2ef1f4fdf2da2229891757db72514e37ddea0835605'>;
 export type ExecutionHash =
   ExecutionHashBase<'fbb7fe982fcd49fad3a7f698819bcd014c1248c1587d4ad18e87d68cd8b74c3e'>;
 export type ProfileHash =
@@ -480,7 +480,20 @@ export namespace Models {
     questionLinks: public_QuestionExam[];
     questions: public_Question[];
     tests: public_Test[];
-    readonly [RelationKeys]?: 'papers' | 'questionLinks' | 'questions' | 'tests';
+    yearMonthPaperRows: public_ExamYearMonthPaperQuestion[];
+    readonly [RelationKeys]?:
+      'papers' | 'questionLinks' | 'questions' | 'tests' | 'yearMonthPaperRows';
+  };
+  export type public_ExamYearMonthPaperQuestion = {
+    examId: FieldOutputTypes['public']['ExamYearMonthPaperQuestion']['examId'];
+    month: FieldOutputTypes['public']['ExamYearMonthPaperQuestion']['month'];
+    paperId: FieldOutputTypes['public']['ExamYearMonthPaperQuestion']['paperId'];
+    questionId: FieldOutputTypes['public']['ExamYearMonthPaperQuestion']['questionId'];
+    year: FieldOutputTypes['public']['ExamYearMonthPaperQuestion']['year'];
+    exam: public_Exam;
+    paper: public_Paper | null;
+    question: public_Question;
+    readonly [RelationKeys]?: 'exam' | 'paper' | 'question';
   };
   export type public_NpsResponse = {
     attemptId: FieldOutputTypes['public']['NpsResponse']['attemptId'];
@@ -523,7 +536,9 @@ export namespace Models {
     questionLinks: public_QuestionPaper[];
     questions: public_Question[];
     tests: public_Test[];
-    readonly [RelationKeys]?: 'exam' | 'questionLinks' | 'questions' | 'tests';
+    yearMonthPaperRows: public_ExamYearMonthPaperQuestion[];
+    readonly [RelationKeys]?:
+      'exam' | 'questionLinks' | 'questions' | 'tests' | 'yearMonthPaperRows';
   };
   export type public_PaymentEvent = {
     id: FieldOutputTypes['public']['PaymentEvent']['id'];
@@ -536,6 +551,8 @@ export namespace Models {
     readonly [RelationKeys]?: never;
   };
   export type public_Question = {
+    askedMonth: FieldOutputTypes['public']['Question']['askedMonth'];
+    askedYear: FieldOutputTypes['public']['Question']['askedYear'];
     createdAt: FieldOutputTypes['public']['Question']['createdAt'];
     difficulty: FieldOutputTypes['public']['Question']['difficulty'];
     examId: FieldOutputTypes['public']['Question']['examId'];
@@ -544,6 +561,7 @@ export namespace Models {
     numericAnswer: FieldOutputTypes['public']['Question']['numericAnswer'];
     numericTolerance: FieldOutputTypes['public']['Question']['numericTolerance'];
     paperId: FieldOutputTypes['public']['Question']['paperId'];
+    sourceCode: FieldOutputTypes['public']['Question']['sourceCode'];
     status: FieldOutputTypes['public']['Question']['status'];
     text: FieldOutputTypes['public']['Question']['text'];
     topicId: FieldOutputTypes['public']['Question']['topicId'];
@@ -557,8 +575,17 @@ export namespace Models {
     paper: public_Paper | null;
     paperLinks: public_QuestionPaper[];
     topic: public_Topic;
+    yearMonthPaperRows: public_ExamYearMonthPaperQuestion[];
     readonly [RelationKeys]?:
-      'exam' | 'examLinks' | 'inTests' | 'items' | 'options' | 'paper' | 'paperLinks' | 'topic';
+      | 'exam'
+      | 'examLinks'
+      | 'inTests'
+      | 'items'
+      | 'options'
+      | 'paper'
+      | 'paperLinks'
+      | 'topic'
+      | 'yearMonthPaperRows';
   };
   export type public_QuestionExam = {
     examId: FieldOutputTypes['public']['QuestionExam']['examId'];
@@ -677,6 +704,7 @@ export declare const models: {
     AttemptItem: Models.public_AttemptItem;
     ContactMessage: Models.public_ContactMessage;
     Exam: Models.public_Exam;
+    ExamYearMonthPaperQuestion: Models.public_ExamYearMonthPaperQuestion;
     NpsResponse: Models.public_NpsResponse;
     Order: Models.public_Order;
     Paper: Models.public_Paper;
@@ -1164,6 +1192,96 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
+            readonly ExamYearMonthPaperQuestion: {
+              columns: {
+                readonly examId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly month: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly paperId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly questionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly year: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['questionId', 'examId', 'year', 'month'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'ExamYearMonthPaperQuestion_examId_year_month_idx';
+                  readonly columns: readonly ['examId', 'year', 'month'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ExamYearMonthPaperQuestion_paperId_year_idx';
+                  readonly columns: readonly ['paperId', 'year'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ExamYearMonthPaperQuestion';
+                    readonly columns: readonly ['questionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Question';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ExamYearMonthPaperQuestion';
+                    readonly columns: readonly ['examId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Exam';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ExamYearMonthPaperQuestion';
+                    readonly columns: readonly ['paperId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Paper';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly NpsResponse: {
               columns: {
                 readonly attemptId: {
@@ -1525,6 +1643,18 @@ type ContractBase = Omit<
             };
             readonly Question: {
               columns: {
+                readonly askedMonth: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly askedYear: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamp';
                   readonly codecId: 'pg/timestamp-string@1';
@@ -1582,6 +1712,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly sourceCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly status: {
                   readonly dataType: 'pg/enum';
                   readonly codecId: 'pg/enum@1';
@@ -1627,6 +1763,11 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'Question_askedYear_idx';
+                  readonly columns: readonly ['askedYear'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'Question_examId_paperId_status_idx';
                   readonly columns: readonly ['examId', 'paperId', 'status'];
@@ -2456,6 +2597,10 @@ type ContractBase = Omit<
       readonly model: 'ContactMessage';
     };
     readonly Exam: { readonly namespace: 'public' & NamespaceId; readonly model: 'Exam' };
+    readonly ExamYearMonthPaperQuestion: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ExamYearMonthPaperQuestion';
+    };
     readonly NpsResponse: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'NpsResponse';
@@ -2939,6 +3084,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['examId'];
                 };
               };
+              readonly yearMonthPaperRows: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ExamYearMonthPaperQuestion';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['examId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'Exam';
@@ -2952,6 +3108,76 @@ type ContractBase = Omit<
                 readonly sortOrder: { readonly column: 'sortOrder' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly ExamYearMonthPaperQuestion: {
+            readonly fields: {
+              readonly examId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly month: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly paperId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly questionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly year: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly exam: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Exam' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['examId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly paper: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Paper';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['paperId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly question: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Question';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['questionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ExamYearMonthPaperQuestion';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly examId: { readonly column: 'examId' };
+                readonly month: { readonly column: 'month' };
+                readonly paperId: { readonly column: 'paperId' };
+                readonly questionId: { readonly column: 'questionId' };
+                readonly year: { readonly column: 'year' };
               };
             };
           };
@@ -3217,6 +3443,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['paperId'];
                 };
               };
+              readonly yearMonthPaperRows: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ExamYearMonthPaperQuestion';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['paperId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'Paper';
@@ -3286,6 +3523,14 @@ type ContractBase = Omit<
           };
           readonly Question: {
             readonly fields: {
+              readonly askedMonth: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly askedYear: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -3331,6 +3576,10 @@ type ContractBase = Omit<
                 };
               };
               readonly paperId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sourceCode: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -3456,11 +3705,24 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly yearMonthPaperRows: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ExamYearMonthPaperQuestion';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['questionId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'Question';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly askedMonth: { readonly column: 'askedMonth' };
+                readonly askedYear: { readonly column: 'askedYear' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly difficulty: { readonly column: 'difficulty' };
                 readonly examId: { readonly column: 'examId' };
@@ -3469,6 +3731,7 @@ type ContractBase = Omit<
                 readonly numericAnswer: { readonly column: 'numericAnswer' };
                 readonly numericTolerance: { readonly column: 'numericTolerance' };
                 readonly paperId: { readonly column: 'paperId' };
+                readonly sourceCode: { readonly column: 'sourceCode' };
                 readonly status: { readonly column: 'status' };
                 readonly text: { readonly column: 'text' };
                 readonly topicId: { readonly column: 'topicId' };

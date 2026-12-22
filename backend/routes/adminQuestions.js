@@ -77,6 +77,66 @@ function readLinks(body = {}) {
   }
 }
 
+function readProvenanceRows(body = {}) {
+  const hasRows = Array.isArray(body.yearMonthPaperRows)
+  if (!hasRows) return { hasRows: false, rows: [] }
+
+  const seen = new Set()
+  const rows = []
+
+  for (const raw of body.yearMonthPaperRows) {
+    const examId = String(raw?.examId ?? '').trim()
+    const paperIdRaw = raw?.paperId
+    const paperId =
+      paperIdRaw === null || paperIdRaw === undefined || String(paperIdRaw).trim() === ''
+        ? null
+        : String(paperIdRaw).trim()
+
+    const yearNum = Number(raw?.year)
+    const year = Number.isInteger(yearNum) && yearNum > 0 ? yearNum : null
+
+    const monthRaw = raw?.month
+    const monthNum =
+      monthRaw === null || monthRaw === undefined || String(monthRaw).trim() === ''
+        ? 0
+        : Number(monthRaw)
+    const month = Number.isInteger(monthNum) && monthNum >= 0 && monthNum <= 12 ? monthNum : null
+
+    if (!examId || !year || month === null) {
+      return {
+        hasRows: true,
+        error: 'Each provenance row requires a valid exam, year, and month (0–12).',
+      }
+    }
+
+    const dedupeKey = `${examId}::${year}::${month}`
+    if (seen.has(dedupeKey)) continue
+    seen.add(dedupeKey)
+
+    rows.push({ examId, year, month, paperId })
+  }
+
+  return { hasRows: true, rows }
+}
+
+async function resolveProvenanceRows(rows, paperById, examById) {
+  for (const row of rows) {
+    if (!examById.has(row.examId)) {
+      return { error: 'A provenance row references an exam that does not exist.' }
+    }
+    if (row.paperId) {
+      const paper = paperById.get(row.paperId)
+      if (!paper) {
+        return { error: 'A provenance row references a paper that does not exist.' }
+      }
+      if (paper.examId && paper.examId !== row.examId) {
+        return { error: 'A provenance row paper does not belong to its selected exam.' }
+      }
+    }
+  }
+  return { rows }
+}
+
 async function resolveLinks({ examIds, paperIds }) {
   const papers = await Promise.all(
     paperIds.map((id) => P.Paper.where({ id }).first())
@@ -135,6 +195,49 @@ async function syncLinks(questionId, examIds, paperIds) {
   ])
 }
 
+async function syncProvenanceRows(questionId, rows) {
+  if (!P.ExamYearMonthPaperQuestion) return
+
+  const existing = await P.ExamYearMonthPaperQuestion.where({ questionId }).all()
+  const keyOf = (r) => `${r.examId}::${r.year}::${r.month}`
+  const desiredMap = new Map(rows.map((r) => [keyOf(r), r]))
+
+  for (const oldRow of existing) {
+    const key = keyOf(oldRow)
+    if (!desiredMap.has(key)) {
+      await P.ExamYearMonthPaperQuestion.where({
+        questionId,
+        examId: oldRow.examId,
+        year: oldRow.year,
+        month: oldRow.month,
+      }).delete()
+    }
+  }
+
+  for (const row of rows) {
+    const key = keyOf(row)
+    const match = existing.find((r) => keyOf(r) === key)
+    if (!match) {
+      await P.ExamYearMonthPaperQuestion.create({
+        questionId,
+        examId: row.examId,
+        year: row.year,
+        month: row.month,
+        paperId: row.paperId ?? null,
+      })
+    } else if (match.paperId !== (row.paperId ?? null)) {
+      await P.ExamYearMonthPaperQuestion.where({
+        questionId,
+        examId: row.examId,
+        year: row.year,
+        month: row.month,
+      }).update({
+        paperId: row.paperId ?? null,
+      })
+    }
+  }
+}
+
 function validateQuestionPayload(body, { partial = false, existing = null } = {}) {
   const errors = {}
   const data = {}
@@ -160,6 +263,11 @@ function validateQuestionPayload(body, { partial = false, existing = null } = {}
     const rawPaperId =
       body.paperId === null || body.paperId === '' ? null : String(body.paperId).trim()
     data.paperId = rawPaperId
+  }
+
+  if (body.sourceCode !== undefined) {
+    const code = String(body.sourceCode ?? '').trim()
+    data.sourceCode = code.length > 0 ? code : null
   }
 
   const normalizedExistingType = normalizeQuestionType(existing?.type, 'SINGLE_CHOICE')
@@ -281,7 +389,7 @@ function buildTopicAncestorsMap(topics = []) {
 }
 
 async function loadExamContext(topics = []) {
-  const [allExams, allPapers, allTests, allLinks, questionExams, questionPapers] =
+  const [allExams, allPapers, allTests, allLinks, questionExams, questionPapers, provenanceRows] =
     await Promise.all([
       P.Exam.orderBy((e) => e.sortOrder.asc()).all(),
       P.Paper.all(),
@@ -289,6 +397,7 @@ async function loadExamContext(topics = []) {
       P.TestQuestion.all(),
       P.QuestionExam.all(),
       P.QuestionPaper.all(),
+      P.ExamYearMonthPaperQuestion ? P.ExamYearMonthPaperQuestion.all() : Promise.resolve([]),
     ])
 
   const examById = new Map(
@@ -311,6 +420,24 @@ async function loadExamContext(topics = []) {
     const set = joinedPapersByQuestion.get(row.questionId) ?? new Set()
     set.add(row.paperId)
     joinedPapersByQuestion.set(row.questionId, set)
+  }
+
+  const provenanceByQuestion = new Map()
+  for (const row of provenanceRows) {
+    const exam = examById.get(row.examId)
+    const paper = row.paperId ? paperById.get(row.paperId) ?? null : null
+    const list = provenanceByQuestion.get(row.questionId) ?? []
+    list.push({
+      examId: row.examId,
+      examName: exam?.name ?? row.examId,
+      examSlug: exam?.slug ?? null,
+      year: row.year,
+      month: row.month ?? 0,
+      paperId: row.paperId ?? null,
+      paperName: paper?.name ?? null,
+      paperSlug: paper?.slug ?? null,
+    })
+    provenanceByQuestion.set(row.questionId, list)
   }
 
   const directExamsByQuestion = new Map()
@@ -341,6 +468,9 @@ async function loadExamContext(topics = []) {
   const getPaperIdsForQuestion = (question) => {
     const ids = new Set(joinedPapersByQuestion.get(question.id) ?? [])
     if (question.paperId) ids.add(question.paperId)
+    for (const row of provenanceByQuestion.get(question.id) ?? []) {
+      if (row.paperId) ids.add(row.paperId)
+    }
     return Array.from(ids)
   }
 
@@ -350,6 +480,9 @@ async function loadExamContext(topics = []) {
     for (const pid of getPaperIdsForQuestion(question)) {
       const parentExamId = paperById.get(pid)?.examId
       if (parentExamId) ids.add(parentExamId)
+    }
+    for (const row of provenanceByQuestion.get(question.id) ?? []) {
+      if (row.examId) ids.add(row.examId)
     }
     return Array.from(ids)
   }
@@ -374,7 +507,9 @@ async function loadExamContext(topics = []) {
   return {
     exams: allExams.map((e) => ({ id: e.id, slug: e.slug, name: e.name })),
     papers: allPapers.map((p) => ({ id: p.id, slug: p.slug, name: p.name, examId: p.examId })),
+    examById,
     paperById,
+    provenanceByQuestion,
     getExamIdsForQuestion,
     getPaperIdsForQuestion,
     getExamsForQuestion,
@@ -387,6 +522,9 @@ function buildQuestionResponse(question, ctx, topicName, options = []) {
   const paperIds = ctx.getPaperIdsForQuestion(question)
   const primaryPaperId = question.paperId ?? paperIds[0] ?? null
   const paper = primaryPaperId ? ctx.paperById.get(primaryPaperId) ?? null : null
+  const yearMonthPaperRows = (ctx.provenanceByQuestion.get(question.id) ?? []).sort(
+    (a, b) => b.year - a.year || b.month - a.month || a.examName.localeCompare(b.examName)
+  )
 
   return {
     ...question,
@@ -399,6 +537,7 @@ function buildQuestionResponse(question, ctx, topicName, options = []) {
     paperName: paper?.name ?? null,
     exams: linkedExams,
     examNames: linkedExams.map((e) => e.name),
+    yearMonthPaperRows,
     options,
   }
 }
@@ -458,11 +597,13 @@ router.get('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) =
         const eNames = q.examNames.join(' ').toLowerCase()
         const pName = String(q.paperName ?? '').toLowerCase()
         const qText = String(q.text ?? '').toLowerCase()
+        const sCode = String(q.sourceCode ?? '').toLowerCase()
         if (
           !qText.includes(search) &&
           !tName.includes(search) &&
           !eNames.includes(search) &&
           !pName.includes(search) &&
+          !sCode.includes(search) &&
           !q.id.toLowerCase().includes(search)
         ) {
           return false
@@ -491,6 +632,11 @@ router.post('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) 
     const body = req.body ?? {}
     const { data, errors } = validateQuestionPayload(body, { partial: false })
     const options = normalizeOptions(body.options, data.type)
+    const parsedProvenance = readProvenanceRows(body)
+
+    if (parsedProvenance.error) {
+      errors.yearMonthPaperRows = parsedProvenance.error
+    }
 
     if (data.type && data.type !== 'NUMERICAL') {
       if (options.length < 2) {
@@ -534,7 +680,38 @@ router.post('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) 
       }
     }
 
-    const topic = await P.Topic.where({ id: data.topicId }).first()
+    const allTopics = await P.Topic.all()
+    const ctx = await loadExamContext(allTopics)
+
+    const resolvedProvenance = await resolveProvenanceRows(
+      parsedProvenance.rows,
+      ctx.paperById,
+      ctx.examById
+    )
+    if (resolvedProvenance.error) {
+      return res.status(400).json({
+        error: resolvedProvenance.error,
+        errors: { yearMonthPaperRows: resolvedProvenance.error },
+      })
+    }
+
+    const mergedExamIds = [
+      ...new Set([
+        ...resolvedLinks.examIds,
+        ...resolvedProvenance.rows.map((r) => r.examId),
+      ]),
+    ]
+    const mergedPaperIds = [
+      ...new Set([
+        ...resolvedLinks.paperIds,
+        ...resolvedProvenance.rows.map((r) => r.paperId).filter(Boolean),
+      ]),
+    ]
+
+    if (!data.examId) data.examId = mergedExamIds[0] ?? null
+    if (!data.paperId) data.paperId = mergedPaperIds[0] ?? null
+
+    const topic = allTopics.find((t) => t.id === data.topicId) ?? (await P.Topic.where({ id: data.topicId }).first())
     if (!topic) {
       return res.status(400).json({
         error: 'Selected topic does not exist.',
@@ -552,7 +729,10 @@ router.post('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) 
       updatedAt: now,
     })
 
-    await syncLinks(questionId, resolvedLinks.examIds, resolvedLinks.paperIds)
+    await syncLinks(questionId, mergedExamIds, mergedPaperIds)
+    if (parsedProvenance.hasRows) {
+      await syncProvenanceRows(questionId, resolvedProvenance.rows)
+    }
 
     for (const opt of options) {
       await P.QuestionOption.create({
@@ -564,12 +744,11 @@ router.post('/admin/questions', requireRole('STAFF', 'ADMIN'), async (req, res) 
       })
     }
 
-    const allTopics = await P.Topic.all()
-    const ctx = await loadExamContext(allTopics)
+    const nextCtx = await loadExamContext(allTopics)
     const fresh = (await P.Question.where({ id: questionId }).first()) ?? created
 
     res.status(201).json({
-      question: buildQuestionResponse(fresh, ctx, topic.name, options),
+      question: buildQuestionResponse(fresh, nextCtx, topic.name, options),
     })
   } catch (err) {
     console.error('POST /api/admin/questions error:', err)
@@ -594,6 +773,11 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
 
     const { data, errors } = validateQuestionPayload(body, { partial: true, existing })
     const finalType = data.type ?? normalizeQuestionType(existing.type, 'SINGLE_CHOICE')
+    const parsedProvenance = readProvenanceRows(body)
+
+    if (parsedProvenance.error) {
+      errors.yearMonthPaperRows = parsedProvenance.error
+    }
 
     let nextOptions = null
     if (finalType === 'NUMERICAL') {
@@ -619,8 +803,21 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
     const allTopics = await P.Topic.all()
     const currentCtx = await loadExamContext(allTopics)
 
+    const resolvedProvenance = await resolveProvenanceRows(
+      parsedProvenance.rows,
+      currentCtx.paperById,
+      currentCtx.examById
+    )
+    if (resolvedProvenance.error) {
+      return res.status(400).json({
+        error: resolvedProvenance.error,
+        errors: { yearMonthPaperRows: resolvedProvenance.error },
+      })
+    }
+
     const parsedLinks = readLinks(body)
-    const shouldSyncLinks = parsedLinks.hasExamIds || parsedLinks.hasPaperIds
+    const shouldSyncLinks =
+      parsedLinks.hasExamIds || parsedLinks.hasPaperIds || parsedProvenance.hasRows
 
     let resolvedLinks = null
     if (shouldSyncLinks) {
@@ -632,8 +829,16 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
         : currentCtx.getPaperIdsForQuestion(existing)
 
       resolvedLinks = await resolveLinks({
-        examIds: baseExamIds,
-        paperIds: basePaperIds,
+        examIds: [
+          ...baseExamIds,
+          ...(parsedProvenance.hasRows ? resolvedProvenance.rows.map((r) => r.examId) : []),
+        ],
+        paperIds: [
+          ...basePaperIds,
+          ...(parsedProvenance.hasRows
+            ? resolvedProvenance.rows.map((r) => r.paperId).filter(Boolean)
+            : []),
+        ],
       })
       if (resolvedLinks.error) {
         return res.status(400).json({
@@ -642,8 +847,10 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
         })
       }
 
-      data.examId = resolvedLinks.examIds[0] ?? null
-      data.paperId = resolvedLinks.paperIds[0] ?? null
+      if (parsedLinks.hasExamIds || parsedLinks.hasPaperIds) {
+        data.examId = resolvedLinks.examIds[0] ?? null
+        data.paperId = resolvedLinks.paperIds[0] ?? null
+      }
     } else {
       const linkErr = await checkExamPaper(data)
       if (linkErr) {
@@ -668,6 +875,9 @@ router.patch('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req, 
 
     if (shouldSyncLinks && resolvedLinks) {
       await syncLinks(existing.id, resolvedLinks.examIds, resolvedLinks.paperIds)
+    }
+    if (parsedProvenance.hasRows) {
+      await syncProvenanceRows(existing.id, resolvedProvenance.rows)
     }
 
     if (nextOptions !== null) {
@@ -750,6 +960,7 @@ router.delete('/admin/questions/:id', requireRole('STAFF', 'ADMIN'), async (req,
       })
     }
 
+    await syncProvenanceRows(existing.id, [])
     await syncLinks(existing.id, [], [])
 
     const testLinks = await P.TestQuestion.where({ questionId: existing.id }).all()

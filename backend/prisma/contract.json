@@ -20,6 +20,10 @@
       "model": "Exam",
       "namespace": "public"
     },
+    "ExamYearMonthPaperQuestion": {
+      "model": "ExamYearMonthPaperQuestion",
+      "namespace": "public"
+    },
     "NpsResponse": {
       "model": "NpsResponse",
       "namespace": "public"
@@ -777,6 +781,21 @@
                   "model": "Test",
                   "namespace": "public"
                 }
+              },
+              "yearMonthPaperRows": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "examId"
+                  ]
+                },
+                "to": {
+                  "model": "ExamYearMonthPaperQuestion",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -808,6 +827,116 @@
               },
               "namespaceId": "public",
               "table": "Exam"
+            }
+          },
+          "ExamYearMonthPaperQuestion": {
+            "fields": {
+              "examId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "month": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "paperId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "questionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "year": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "exam": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "examId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Exam",
+                  "namespace": "public"
+                }
+              },
+              "paper": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "paperId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Paper",
+                  "namespace": "public"
+                }
+              },
+              "question": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "questionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Question",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "examId": {
+                  "column": "examId"
+                },
+                "month": {
+                  "column": "month"
+                },
+                "paperId": {
+                  "column": "paperId"
+                },
+                "questionId": {
+                  "column": "questionId"
+                },
+                "year": {
+                  "column": "year"
+                }
+              },
+              "namespaceId": "public",
+              "table": "ExamYearMonthPaperQuestion"
             }
           },
           "NpsResponse": {
@@ -1231,6 +1360,21 @@
                   "model": "Test",
                   "namespace": "public"
                 }
+              },
+              "yearMonthPaperRows": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paperId"
+                  ]
+                },
+                "to": {
+                  "model": "ExamYearMonthPaperQuestion",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -1344,6 +1488,20 @@
           },
           "Question": {
             "fields": {
+              "askedMonth": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "askedYear": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -1408,6 +1566,13 @@
                 }
               },
               "paperId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sourceCode": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
@@ -1582,10 +1747,31 @@
                   "model": "Topic",
                   "namespace": "public"
                 }
+              },
+              "yearMonthPaperRows": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "questionId"
+                  ]
+                },
+                "to": {
+                  "model": "ExamYearMonthPaperQuestion",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
               "fields": {
+                "askedMonth": {
+                  "column": "askedMonth"
+                },
+                "askedYear": {
+                  "column": "askedYear"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -1609,6 +1795,9 @@
                 },
                 "paperId": {
                   "column": "paperId"
+                },
+                "sourceCode": {
+                  "column": "sourceCode"
                 },
                 "status": {
                   "column": "status"
@@ -3398,6 +3587,129 @@
               },
               "uniques": []
             },
+            "ExamYearMonthPaperQuestion": {
+              "columns": {
+                "examId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "month": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "paperId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "questionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "year": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "questionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ExamYearMonthPaperQuestion"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Question"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "ExamYearMonthPaperQuestion_examId_year_month_idx"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "examId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ExamYearMonthPaperQuestion"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Exam"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "ExamYearMonthPaperQuestion_paperId_year_idx"
+                  },
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "paperId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ExamYearMonthPaperQuestion"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Paper"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "examId",
+                    "year",
+                    "month"
+                  ],
+                  "name": "ExamYearMonthPaperQuestion_examId_year_month_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "paperId",
+                    "year"
+                  ],
+                  "name": "ExamYearMonthPaperQuestion_paperId_year_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "questionId",
+                  "examId",
+                  "year",
+                  "month"
+                ]
+              },
+              "uniques": []
+            },
             "NpsResponse": {
               "columns": {
                 "attemptId": {
@@ -3834,6 +4146,16 @@
             },
             "Question": {
               "columns": {
+                "askedMonth": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "askedYear": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamp-string@1",
                   "dataType": "pg/timestamp",
@@ -3898,6 +4220,11 @@
                   }
                 },
                 "paperId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "sourceCode": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -4020,6 +4347,13 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "askedYear"
+                  ],
+                  "name": "Question_askedYear_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "examId",
@@ -5043,7 +5377,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e1f478dcfa8524a76b3a6b67899c3959986c3f8373ddbc2a9f2b902a32f186bd"
+    "storageHash": "b5f8872631e46f4344d9a2ef1f4fdf2da2229891757db72514e37ddea0835605"
   },
   "execution": {
     "executionHash": "fbb7fe982fcd49fad3a7f698819bcd014c1248c1587d4ad18e87d68cd8b74c3e",

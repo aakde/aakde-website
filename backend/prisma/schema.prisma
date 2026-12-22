@@ -94,10 +94,11 @@ model Exam {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  papers        Paper[]
-  questions     Question[]
-  questionLinks QuestionExam[]
-  tests         Test[]
+  papers             Paper[]
+  questions          Question[]
+  questionLinks      QuestionExam[]
+  yearMonthPaperRows ExamYearMonthPaperQuestion[]
+  tests              Test[]
 }
 
 model Paper {
@@ -107,10 +108,11 @@ model Paper {
   name      String
   sortOrder Int    @default(0)
 
-  exam          Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
-  questions     Question[]
-  questionLinks QuestionPaper[]
-  tests         Test[]
+  exam               Exam                         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questions          Question[]
+  questionLinks      QuestionPaper[]
+  yearMonthPaperRows ExamYearMonthPaperQuestion[]
+  tests              Test[]
 
   @@unique([examId, slug])
   @@index([examId])
@@ -175,21 +177,26 @@ model Question {
   difficulty       Difficulty     @default(MEDIUM)
   numericAnswer    Decimal?       @db.Decimal(18, 6)
   numericTolerance Decimal?       @db.Decimal(18, 6)
+  askedYear        Int? // e.g. 2022
+  askedMonth       Int? // e.g. 6 (June), optional
+  sourceCode       String? // trimmed legacy code e.g. "ISS22061001" (non-unique)
   status           QuestionStatus @default(DRAFT)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  exam       Exam?           @relation(fields: [examId], references: [id])
-  paper      Paper?          @relation(fields: [paperId], references: [id])
-  topic      Topic           @relation(fields: [topicId], references: [id])
-  options    QuestionOption[]
-  examLinks  QuestionExam[]
-  paperLinks QuestionPaper[]
-  inTests    TestQuestion[]
-  items      AttemptItem[]
+  exam               Exam?                        @relation(fields: [examId], references: [id])
+  paper              Paper?                       @relation(fields: [paperId], references: [id])
+  topic              Topic                        @relation(fields: [topicId], references: [id])
+  options            QuestionOption[]
+  examLinks          QuestionExam[]
+  paperLinks         QuestionPaper[]
+  yearMonthPaperRows ExamYearMonthPaperQuestion[]
+  inTests            TestQuestion[]
+  items              AttemptItem[]
 
   @@index([examId, paperId, status])
   @@index([topicId, status])
+  @@index([askedYear])
 }
 
 model QuestionExam {
@@ -212,6 +219,24 @@ model QuestionPaper {
 
   @@id([questionId, paperId])
   @@index([paperId])
+}
+
+// Tracks exact (question, exam, year, month, paper) provenance without stuffing years into Question.id.
+// month uses 0 for unspecified/annual so composite PK/unique keys stay duplicate-safe in Postgres.
+model ExamYearMonthPaperQuestion {
+  questionId String
+  examId     String
+  year       Int
+  month      Int     @default(0) // 0 = unspecified, 1..12 = Jan..Dec
+  paperId    String?
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  exam     Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  paper    Paper?   @relation(fields: [paperId], references: [id], onDelete: SetNull)
+
+  @@id([questionId, examId, year, month])
+  @@index([examId, year, month])
+  @@index([paperId, year])
 }
 
 model QuestionOption {

@@ -5,12 +5,25 @@ import { DASH } from '../../components/ui'
 
 const PAGE_SIZE = 15
 
+const MONTHS = ['Not specified', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+const fmtProvenance = (r) =>
+  [
+    r.examName ?? '',
+    `${r.year}${r.month ? ` ${MONTHS[r.month] ?? ''}` : ''}`,
+    r.paperName ?? '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
 const EMPTY_FORM = {
   id: null,
   text: '',
   topicId: '',
   examId: '',
   paperId: '',
+  sourceCode: '',
+  yearMonthPaperRows: [],
   examIds: [],
   paperIds: [],
   updatedAt: '',
@@ -324,6 +337,13 @@ export default function AdminQuestions() {
       paperId: q.paperId ?? paperIds[0] ?? '',
       examIds,
       paperIds,
+      sourceCode: q.sourceCode ?? '',
+      yearMonthPaperRows: (q.yearMonthPaperRows ?? []).map((r) => ({
+        examId: r.examId,
+        paperId: r.paperId ?? '',
+        year: String(r.year ?? ''),
+        month: String(r.month ?? 0),
+      })),
       updatedAt: q.updatedAt ?? '',
       type: q.type ?? 'SINGLE_CHOICE',
       difficulty: q.difficulty ?? 'MEDIUM',
@@ -369,6 +389,26 @@ export default function AdminQuestions() {
       }),
     }))
   }
+    const addProvRow = () =>
+    setForm((f) => ({
+      ...f,
+      yearMonthPaperRows: [
+        ...f.yearMonthPaperRows,
+        { examId: f.examIds[0] ?? '', paperId: '', year: '', month: '0' },
+      ],
+    }))
+
+  const setProvRow = (idx, patch) =>
+    setForm((f) => {
+      const rows = f.yearMonthPaperRows.map((r, i) => (i === idx ? { ...r, ...patch } : r))
+      // Picking a paper in a row also ticks it in the exams and papers list
+      const paperIds =
+        patch.paperId && !f.paperIds.includes(patch.paperId) ? [...f.paperIds, patch.paperId] : f.paperIds
+      return { ...f, yearMonthPaperRows: rows, paperIds, paperId: paperIds[0] ?? '' }
+    })
+
+  const removeProvRow = (idx) =>
+    setForm((f) => ({ ...f, yearMonthPaperRows: f.yearMonthPaperRows.filter((_, i) => i !== idx) }))
 
   const handleSave = async (e) => {
     e.preventDefault()
@@ -398,11 +438,34 @@ export default function AdminQuestions() {
         }
       }
 
+            const provRows = form.yearMonthPaperRows.map((r) => ({
+        examId: String(r.examId ?? '').trim(),
+        paperId: r.paperId || null,
+        year: Number(r.year),
+        month: Number(r.month || 0),
+      }))
+      const badRow = provRows.find(
+        (r) => !r.examId || !Number.isInteger(r.year) || r.year < 1950 || r.year > 2100
+      )
+      if (badRow) {
+        setError('Each "Asked in" row needs an exam and a year between 1950 and 2100.')
+        setSaving(false)
+        return
+      }
+      const rowKeys = provRows.map((r) => `${r.examId}::${r.year}::${r.month}`)
+      if (new Set(rowKeys).size !== rowKeys.length) {
+        setError('Two "Asked in" rows have the same exam, year and month. Remove one.')
+        setSaving(false)
+        return
+      }
+
       const payload = {
         text: String(form.text ?? '').trim(),
         topicId: form.topicId,
         examIds: form.examIds,
         paperIds: form.paperIds,
+        sourceCode: String(form.sourceCode ?? '').trim(),
+        yearMonthPaperRows: provRows,
         examId: form.examIds[0] || null,
         paperId: form.paperIds[0] || null,
         type: form.type,
@@ -431,6 +494,13 @@ export default function AdminQuestions() {
             paperIds: Array.isArray(saved.paperIds) ? saved.paperIds : prev.paperIds,
             exams: Array.isArray(saved.exams) ? saved.exams : prev.exams,
             updatedAt: saved.updatedAt ?? prev.updatedAt,
+            sourceCode: saved.sourceCode ?? '',
+            yearMonthPaperRows: (saved.yearMonthPaperRows ?? []).map((r) => ({
+              examId: r.examId,
+              paperId: r.paperId ?? '',
+              year: String(r.year ?? ''),
+              month: String(r.month ?? 0),
+            })),
           }))
         }
         await fetchRef.current({ nextPage: page, qVal: search, tVal: topicFilter, eVal: examFilter })
@@ -548,12 +618,15 @@ export default function AdminQuestions() {
                         const nextPaperIds = nextOn
                           ? f.paperIds
                           : f.paperIds.filter((id) => !dropPaperIds.has(id))
-                        return {
+                         return {
                           ...f,
                           examIds: nextExamIds,
                           paperIds: nextPaperIds,
                           examId: nextExamIds[0] ?? '',
                           paperId: nextPaperIds[0] ?? '',
+                          yearMonthPaperRows: nextOn
+                            ? f.yearMonthPaperRows
+                            : f.yearMonthPaperRows.filter((r) => r.examId !== ex.id),
                         }
                       })
                     }
@@ -573,10 +646,15 @@ export default function AdminQuestions() {
                               const nextPaperIds = exists
                                 ? f.paperIds.filter((id) => id !== p.id)
                                 : [...f.paperIds, p.id]
-                              return {
+                                                            return {
                                 ...f,
                                 paperIds: nextPaperIds,
                                 paperId: nextPaperIds[0] ?? '',
+                                yearMonthPaperRows: exists
+                                  ? f.yearMonthPaperRows.map((r) =>
+                                      r.paperId === p.id ? { ...r, paperId: '' } : r
+                                    )
+                                  : f.yearMonthPaperRows,
                               }
                             })
                           }
@@ -589,6 +667,97 @@ export default function AdminQuestions() {
               </div>
             )
           })}
+        </fieldset>
+
+                <fieldset className={`grid gap-3 border ${DASH} p-3`}>
+          <legend className="px-1 text-sm font-medium">Asked in (year, month, paper)</legend>
+
+          <label className="grid gap-1 text-sm md:max-w-xs">
+            <span className="text-xs text-soft">Legacy source code (optional)</span>
+            <input
+              type="text"
+              value={form.sourceCode}
+              onChange={(e) => setForm({ ...form, sourceCode: e.target.value })}
+              placeholder="e.g. ISS22061001"
+              className={`border ${DASH} bg-paper px-3 py-2 font-mono text-sm`}
+            />
+          </label>
+
+          {form.examIds.length === 0 && (
+            <p className="text-xs text-soft">Tick at least one exam above to add where this question was asked.</p>
+          )}
+
+          {form.yearMonthPaperRows.map((row, idx) => {
+            const rowPapers = papersByExam.get(row.examId) ?? []
+            return (
+              <div key={idx} className="grid items-end gap-2 md:grid-cols-[1fr_6rem_8rem_1fr_auto]">
+                <label className="grid gap-1 text-xs text-soft">
+                  Exam
+                  <select
+                    value={row.examId}
+                    onChange={(e) => setProvRow(idx, { examId: e.target.value, paperId: '' })}
+                    className={`border ${DASH} bg-paper px-2 py-2 text-sm text-main`}
+                  >
+                    {exams
+                      .filter((ex) => form.examIds.includes(ex.id) || ex.id === row.examId)
+                      .map((ex) => (
+                        <option key={ex.id} value={ex.id}>{ex.name}</option>
+                      ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs text-soft">
+                  Year
+                  <input
+                    type="number"
+                    min="1950"
+                    max="2100"
+                    value={row.year}
+                    onChange={(e) => setProvRow(idx, { year: e.target.value })}
+                    className={`border ${DASH} bg-paper px-2 py-2 text-sm text-main`}
+                  />
+                </label>
+                <label className="grid gap-1 text-xs text-soft">
+                  Month
+                  <select
+                    value={row.month}
+                    onChange={(e) => setProvRow(idx, { month: e.target.value })}
+                    className={`border ${DASH} bg-paper px-2 py-2 text-sm text-main`}
+                  >
+                    {MONTHS.map((m, i) => (
+                      <option key={m} value={i}>{m}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs text-soft">
+                  Paper
+                  <select
+                    value={row.paperId}
+                    onChange={(e) => setProvRow(idx, { paperId: e.target.value })}
+                    className={`border ${DASH} bg-paper px-2 py-2 text-sm text-main`}
+                  >
+                    <option value="">Any / not specified</option>
+                    {rowPapers.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" onClick={() => removeProvRow(idx)} className={ghostBtn}>
+                  Remove
+                </button>
+              </div>
+            )
+          })}
+
+          <div>
+            <button
+              type="button"
+              onClick={addProvRow}
+              disabled={form.examIds.length === 0}
+              className={`${ghostBtn} disabled:opacity-40`}
+            >
+              + Add year / month
+            </button>
+          </div>
         </fieldset>
 
         <div className="grid gap-4 md:grid-cols-4">
@@ -791,7 +960,7 @@ export default function AdminQuestions() {
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="search"
-            placeholder="Search ID, text, topic, or exam…"
+            placeholder="Search ID, text, topic, exam or source code…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className={`w-64 border ${DASH} bg-paper px-3 py-2 text-sm`}
@@ -883,6 +1052,22 @@ export default function AdminQuestions() {
                 <span className="text-xs italic text-soft">Unassigned to any exam test/blueprint</span>
               )}
             </div>
+            
+              {((q.yearMonthPaperRows ?? []).length > 0 || q.sourceCode) && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                {(q.yearMonthPaperRows ?? []).map((r) => (
+                  <span
+                    key={`${r.examId}-${r.year}-${r.month}`}
+                    className="rounded border border-main/20 px-2 py-0.5 text-main"
+                  >
+                    {fmtProvenance(r)}
+                  </span>
+                ))}
+                {q.sourceCode && (
+                  <code className="rounded bg-main/10 px-2 py-0.5 font-mono text-soft">{q.sourceCode}</code>
+                )}
+              </div>
+            )}
 
             <p className="mt-2 font-medium">
               <MathLineText text={q.text} />

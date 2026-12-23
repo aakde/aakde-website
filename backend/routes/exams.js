@@ -58,13 +58,14 @@ function shuffleInPlace(arr) {
   return arr
 }
 
-function formatQuestionForClient(q, marks, negativeMarks) {
+function formatQuestionForClient(q, marks, negativeMarks, isRepeat = false) {
   return {
     id: q.id,
     text: q.text,
     type: q.type,
     marks: Number(marks),
     negativeMarks: Number(negativeMarks),
+    isRepeat: Boolean(isRepeat),
     options: (q.options ?? []).map((opt) => ({
       id: opt.id,
       text: opt.text,
@@ -254,6 +255,8 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         .orderBy((item) => item.position.asc())
         .all()
 
+      const resumedFallbackCount = items.filter((item) => Boolean(item.snapshot?.isRepeat)).length
+
       return res.json({
         attemptId: activeAttempt.id,
         expiresAt: activeAttempt.expiresAt,
@@ -266,11 +269,13 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         title: test.title,
         duration: test.durationMinutes,
         instructions: test.instructions,
+        fallbackQuestionCount: resumedFallbackCount,
         questions: items.map((item) =>
           formatQuestionForClient(
             { id: item.questionId, ...item.snapshot },
             item.marks,
-            item.negativeMarks
+            item.negativeMarks,
+            Boolean(item.snapshot?.isRepeat)
           )
         ),
       })
@@ -301,6 +306,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
               question: q,
               marks: Number(link.marks ?? 1),
               negativeMarks: Number(link.negativeMarks ?? 0),
+              isRepeat: false,
             }
           })
         )
@@ -312,21 +318,28 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
 
       picked = isDemo ? shuffleInPlace([...loaded]) : loaded
     } else {
-      // Ignore abandoned/unsubmitted IN_PROGRESS attempts; only count finalized attempts
-      const pastAttempts = await P.Attempt.where({ userId }).all()
+      // Scoped to this user + testId (avoids cross-test pool drain); batch AttemptItem reads
+      const pastAttempts = await P.Attempt.where({ userId, testId: test.id }).all()
       const finalizedAttempts = pastAttempts.filter((att) =>
         COMPLETED_ATTEMPT_STATUSES.has(att.status)
       )
 
-      const seenIds = new Set()
-      const retryPriorityIds = new Set()
+      // Map<questionId, { lastSeenMs: number, needsRetry: boolean }>
+      const historyByQuestionId = new Map()
 
-      for (const att of finalizedAttempts) {
-        const items = await P.AttemptItem.where({ attemptId: att.id }).all()
-        for (const item of items) {
-          seenIds.add(item.questionId)
-          if (item.isCorrect === false || item.isCorrect === null || item.isCorrect === undefined) {
-            retryPriorityIds.add(item.questionId)
+      const itemBatches = await Promise.all(
+        finalizedAttempts.map((att) => P.AttemptItem.where({ attemptId: att.id }).all())
+      )
+
+      for (let i = 0; i < finalizedAttempts.length; i++) {
+        const att = finalizedAttempts[i]
+        const seenMs = Date.parse(att.submittedAt || att.startedAt || 0) || 0
+        for (const item of itemBatches[i]) {
+          const prev = historyByQuestionId.get(item.questionId)
+          const needsRetry =
+            item.isCorrect === false || item.isCorrect === null || item.isCorrect === undefined
+          if (!prev || seenMs >= prev.lastSeenMs) {
+            historyByQuestionId.set(item.questionId, { lastSeenMs: seenMs, needsRetry })
           }
         }
       }
@@ -368,30 +381,32 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         )
 
         const unseenPool = shuffleInPlace(
-          availablePool.filter((q) => !seenIds.has(q.id))
+          availablePool.filter((q) => !historyByQuestionId.has(q.id))
         )
 
-        const seenPriorityPool = shuffleInPlace(
-          availablePool.filter((q) => seenIds.has(q.id) && retryPriorityIds.has(q.id))
-        )
-        const seenOtherPool = shuffleInPlace(
-          availablePool.filter((q) => seenIds.has(q.id) && !retryPriorityIds.has(q.id))
-        )
-        const seenFallbackPool = [...seenPriorityPool, ...seenOtherPool]
+        const seenFallbackPool = availablePool
+          .filter((q) => historyByQuestionId.has(q.id))
+          .sort((a, b) => {
+            const ha = historyByQuestionId.get(a.id)
+            const hb = historyByQuestionId.get(b.id)
+            // 1. Wrong/unanswered first, 2. oldest-attempted first, 3. slight jitter for ties
+            if (ha.needsRetry !== hb.needsRetry) return ha.needsRetry ? -1 : 1
+            if (ha.lastSeenMs !== hb.lastSeenMs) return ha.lastSeenMs - hb.lastSeenMs
+            return Math.random() - 0.5
+          })
 
         const needed = Number(bucket.count) || 0
         const chosenUnseen = unseenPool.slice(0, needed)
         const stillNeeded = Math.max(0, needed - chosenUnseen.length)
         const chosenFallback = stillNeeded > 0 ? seenFallbackPool.slice(0, stillNeeded) : []
-        const chosen = [...chosenUnseen, ...chosenFallback]
 
-        if (chosen.length < needed) {
+        if (chosenUnseen.length + chosenFallback.length < needed) {
           return res.status(409).json({
             error: 'INSUFFICIENT_QUESTIONS',
             bucket: bucket.label ?? baseIds.join(','),
             paperId: test.paperId ?? null,
             required: needed,
-            available: chosen.length,
+            available: chosenUnseen.length + chosenFallback.length,
           })
         }
 
@@ -400,9 +415,13 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         const marks = Number(bucket.marks ?? 1)
         const negativeMarks = Number(bucket.negativeMarks ?? 0)
 
-        for (const q of chosen) {
+        for (const q of chosenUnseen) {
           pickedInThisTest.add(q.id)
-          picked.push({ question: q, marks, negativeMarks })
+          picked.push({ question: q, marks, negativeMarks, isRepeat: false })
+        }
+        for (const q of chosenFallback) {
+          pickedInThisTest.add(q.id)
+          picked.push({ question: q, marks, negativeMarks, isRepeat: true })
         }
       }
 
@@ -425,7 +444,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
     })
 
     for (let i = 0; i < picked.length; i++) {
-      const { question, marks, negativeMarks } = picked[i]
+      const { question, marks, negativeMarks, isRepeat } = picked[i]
       await P.AttemptItem.create({
         id: randomUUID(),
         attemptId,
@@ -440,6 +459,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
           explanation: question.explanation ?? null,
           numericAnswer: question.numericAnswer ?? null,
           numericTolerance: question.numericTolerance ?? null,
+          isRepeat: Boolean(isRepeat),
           options: (question.options ?? []).map((opt) => ({
             id: opt.id,
             text: opt.text,
@@ -466,8 +486,8 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       duration: test.durationMinutes,
       instructions: test.instructions,
       fallbackQuestionCount,
-      questions: picked.map(({ question, marks, negativeMarks }) =>
-        formatQuestionForClient(question, marks, negativeMarks)
+      questions: picked.map(({ question, marks, negativeMarks, isRepeat }) =>
+        formatQuestionForClient(question, marks, negativeMarks, isRepeat)
       ),
     })
   } catch (err) {

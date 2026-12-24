@@ -4,7 +4,8 @@ import { AudienceBlock, CardsBlock, Feature } from '../../components/service/Ser
 const enquire = (program) => `/contact?topic=program&program=${encodeURIComponent(program)}`
 
 const FLAGSHIP = 'Advanced Credit Risk & Analytics Program'
-const FLAGSHIP_BROCHURE_PDF = '/brochures/Advanced_Credit_Risk_Analytics_Brochure.pdf'
+const BROCHURE_FILENAME = 'Advanced_Credit_Risk_Analytics_Brochure.pdf'
+const BROCHURE_PDF = `/brochures/${BROCHURE_FILENAME}`
 
 export default function Kaushalya() {
   return (
@@ -12,10 +13,28 @@ export default function Kaushalya() {
       name="KAUSHALYA"
       word="कौशल्य"
       subtitle="Analytics Training & Skill Development"
-      tagline="Build industry-ready capabilities in analytics, risk, and data science."
+      tagline="Build institutional-grade credit risk expertise."
       aboutHeading="About KAUSHALYA"
-      about="KAUSHALYA (कौशल्य), meaning skill, is AAKDE’s professional development platform focused on building industry-relevant capabilities in quantitative analytics, risk analytics, data science, and programming."
+      about="KAUSHALYA (कौशल्य), meaning skill, is AAKDE’s professional development platform focused on quantitative analytics, risk analytics, data science, and programming."
     >
+      <Feature
+        label="Flagship program"
+        title={FLAGSHIP}
+        text="Structured credit risk mastery covering underwriting, scorecards, PD/LGD/EAD, IFRS 9 & ECL, model validation, stress testing, and MLOps—led by a trainer with 10+ years of risk experience (SET qualified in Mathematical Sciences)."
+        facts={[
+          '200 hours',
+          '5 months',
+          'Offline program',
+          'Batch size: 30',
+          '5-phase curriculum',
+          'Mock interviews & guest lectures',
+        ]}
+        cta="Enquire about this program"
+        to={enquire(FLAGSHIP)}
+        brochureHref={BROCHURE_PDF}
+        brochureFilename={BROCHURE_FILENAME}
+      />
+
       <AudienceBlock
         title="Who we train"
         items={[
@@ -37,16 +56,7 @@ export default function Kaushalya() {
           },
         ]}
       />
-      <Feature
-        label="Flagship program"
-        title={FLAGSHIP}
-        text="A flagship program designed to develop practical expertise in credit risk modeling and portfolio analysis used by banks, NBFCs and fintech companies."
-        facts={['200 hours', '5 months', 'Offline program', 'Industry-aligned curriculum', 'Batch size: 30']}
-        cta="Enquire about this program"
-        to={enquire(FLAGSHIP)}
-        brochureHref={FLAGSHIP_BROCHURE_PDF}
-        brochureLabel="Download brochure (PDF)"
-      />
+
       <CardsBlock
         title="Focused programs for practical skill development"
         text="Industry-oriented short-term courses designed to build practical skills in programming, data analysis, machine learning, and applied artificial intelligence."
@@ -56,8 +66,10 @@ export default function Kaushalya() {
           { title: 'Excel for Data Analysis', text: 'Master data cleaning, analysis, and reporting using advanced Excel.', to: enquire('Excel for Data Analysis') },
           { title: 'Machine Learning', text: 'Develop predictive models using supervised and unsupervised techniques.', to: enquire('Machine Learning') },
           { title: 'AI Applications', text: 'Explore practical applications of artificial intelligence across industries.', to: enquire('AI Applications') },
+          { title: 'Not sure which course?', text: 'Tell us your goals and ask which program suits you.', to: '/contact?topic=program', cta: 'Talk to us' },
         ]}
       />
+
       <CardsBlock
         title="Learning resources"
         items={[

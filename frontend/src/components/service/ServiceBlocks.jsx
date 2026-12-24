@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
-import { DASH } from '../ui'
 
-// A highlighted panel (optionally with small fact chips and a button)
+const LINE = 'border-slate-200'
+const CARD = `rounded-xl border ${LINE} bg-white`
+
+// A highlighted panel (optionally with a list of facts and a button)
 export function Feature({
   label,
   title,
@@ -14,19 +16,22 @@ export function Feature({
   brochureFilename = 'Advanced_Credit_Risk_Analytics_Brochure.pdf',
 }) {
   return (
-    <div data-reveal className={`border ${DASH} p-8 md:p-10`}>
-      <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{label}</p>
+    <div data-reveal className="rounded-xl border border-accent/20 bg-accent/5 p-6 md:px-10 md:py-7">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{label}</p>
       <h3 className="text-2xl font-semibold md:text-3xl">{title}</h3>
-      <p className="mt-4 max-w-2xl text-soft">{text}</p>
+      <p className="mt-3 max-w-4xl text-soft">{text}</p>
       {facts && (
-        <ul className="mt-8 flex flex-wrap gap-3">
+        <ul className="mt-5 flex flex-wrap gap-x-8 gap-y-2">
           {facts.map((f) => (
-            <li key={f} className={`border ${DASH} px-4 py-2 text-sm font-medium`}>{f}</li>
+            <li key={f} className="flex items-center gap-3 text-sm font-medium">
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-bright" />
+              {f}
+            </li>
           ))}
         </ul>
       )}
       {(to || brochureHref) && (
-        <div className="mt-8 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           {to && <Link to={to} className="btn btn-primary">{cta ?? 'Enquire'}</Link>}
           {brochureHref && (
             <a
@@ -34,9 +39,9 @@ export function Feature({
               target="_blank"
               rel="noopener noreferrer"
               download={brochureFilename}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="btn border border-accent text-accent hover:bg-accent/5"
             >
-              {brochureLabel ?? 'Download brochure (PDF)'}
+              {brochureLabel}
             </a>
           )}
         </div>
@@ -50,9 +55,9 @@ export function ListBlock({ title, items }) {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
       <h3 data-reveal className="text-2xl font-semibold md:text-3xl">{title}</h3>
-      <ul className={`border-t ${DASH}`}>
+      <ul className={`border-t ${LINE}`}>
         {items.map((item) => (
-          <li key={item} data-reveal className={`flex items-center gap-4 border-b ${DASH} py-4`}>
+          <li key={item} data-reveal className={`flex items-center gap-4 border-b ${LINE} py-4`}>
             <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-bright" />
             <span className="text-lg">{item}</span>
           </li>
@@ -72,7 +77,7 @@ export function CardsBlock({ title, text, items }) {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <article key={item.title} data-reveal className={`flex flex-col border ${DASH} p-7 transition-colors hover:bg-main/3`}>
+          <article key={item.title} data-reveal className={`flex flex-col ${CARD} p-7 transition-colors hover:border-accent/40`}>
             <div className="flex items-start justify-between gap-3">
               <h4 className="font-display text-lg font-semibold text-accent">{item.title}</h4>
               {item.soon && <span className="mt-1 shrink-0 text-[11px] font-semibold uppercase tracking-[0.15em] text-soft">Coming soon</span>}
@@ -100,7 +105,7 @@ export function AudienceBlock({ title, text, items }) {
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {items.map((a) => (
-          <article key={a.title} data-reveal className={`flex flex-col border ${DASH} p-8 md:p-10`}>
+          <article key={a.title} data-reveal className={`flex flex-col ${CARD} p-8 md:p-10`}>
             <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{a.label}</p>
             <h4 className="font-display text-2xl font-semibold text-accent">{a.title}</h4>
             <p className="mt-3 text-soft">{a.text}</p>

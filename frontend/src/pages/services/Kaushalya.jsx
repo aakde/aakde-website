@@ -1,21 +1,21 @@
 import ServiceLayout from '../../components/service/ServiceLayout'
 import { AudienceBlock, CardsBlock, Feature } from '../../components/service/ServiceBlocks'
 
-// Opens the contact page with the enquiry already filled in
 const enquire = (program) => `/contact?topic=program&program=${encodeURIComponent(program)}`
 
 const FLAGSHIP = 'Advanced Credit Risk & Analytics Program'
+const FLAGSHIP_BROCHURE_PDF = '/brochures/Advanced_Credit_Risk_Analytics_Brochure.pdf'
 
 export default function Kaushalya() {
   return (
     <ServiceLayout
-  name="KAUSHALYA"
-  word="कौशल्य"
-  subtitle="Analytics Training & Skill Development"
-  tagline="Build industry-ready capabilities in analytics, risk, and data science."
-  aboutHeading="About KAUSHALYA"
-  about="KAUSHALYA (कौशल्य), meaning skill, is AAKDE’s professional development platform focused on building industry-relevant capabilities in quantitative analytics, risk analytics, data science, and programming."
->
+      name="KAUSHALYA"
+      word="कौशल्य"
+      subtitle="Analytics Training & Skill Development"
+      tagline="Build industry-ready capabilities in analytics, risk, and data science."
+      aboutHeading="About KAUSHALYA"
+      about="KAUSHALYA (कौशल्य), meaning skill, is AAKDE’s professional development platform focused on building industry-relevant capabilities in quantitative analytics, risk analytics, data science, and programming."
+    >
       <AudienceBlock
         title="Who we train"
         items={[
@@ -44,6 +44,8 @@ export default function Kaushalya() {
         facts={['200 hours', '5 months', 'Offline program', 'Industry-aligned curriculum', 'Batch size: 30']}
         cta="Enquire about this program"
         to={enquire(FLAGSHIP)}
+        brochureHref={FLAGSHIP_BROCHURE_PDF}
+        brochureLabel="Download brochure (PDF)"
       />
       <CardsBlock
         title="Focused programs for practical skill development"

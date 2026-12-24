@@ -2,7 +2,17 @@ import { Link } from 'react-router-dom'
 import { DASH } from '../ui'
 
 // A highlighted panel (optionally with small fact chips and a button)
-export function Feature({ label, title, text, facts, cta, to }) {
+export function Feature({
+  label,
+  title,
+  text,
+  facts,
+  cta,
+  to,
+  brochureHref,
+  brochureLabel = 'Download brochure (PDF)',
+  brochureFilename = 'Advanced_Credit_Risk_Analytics_Brochure.pdf',
+}) {
   return (
     <div data-reveal className={`border ${DASH} p-8 md:p-10`}>
       <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-soft">{label}</p>
@@ -15,7 +25,22 @@ export function Feature({ label, title, text, facts, cta, to }) {
           ))}
         </ul>
       )}
-      {to && <Link to={to} className="btn btn-primary mt-8">{cta ?? 'Enquire'}</Link>}
+      {(to || brochureHref) && (
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          {to && <Link to={to} className="btn btn-primary">{cta ?? 'Enquire'}</Link>}
+          {brochureHref && (
+            <a
+              href={brochureHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              download={brochureFilename}
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              {brochureLabel ?? 'Download brochure (PDF)'}
+            </a>
+          )}
+        </div>
+      )}
     </div>
   )
 }

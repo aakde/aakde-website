@@ -1,4 +1,4 @@
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
 import useForm from '../hooks/useForm'
@@ -14,12 +14,15 @@ function validate(f) {
   return e
 }
 
-// What the enquiry is about, taken from the link the visitor clicked: /contact?topic=ojt
 const SUBJECTS = {
   ojt: 'On-the-Job Training enquiry',
   corporate: 'Corporate training enquiry',
   consulting: 'Consulting project enquiry',
   support: 'Project support enquiry',
+  paramarsh: 'PARAMARSH consulting enquiry',
+  'paramarsh-audit': 'PARAMARSH model & data audit enquiry',
+  'paramarsh-sprint': 'PARAMARSH modeling sprint enquiry',
+  'paramarsh-brief': 'PARAMARSH use-case brief request',
 }
 
 export default function ContactPage() {
@@ -41,6 +44,9 @@ export default function ContactPage() {
 
 function ContactForm({ user }) {
   const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+
   const topic = params.get('topic') ?? 'general'
   const program = params.get('program') ?? ''
   const subject = program ? `Enquiry about ${program}` : SUBJECTS[topic] ?? ''
@@ -56,15 +62,35 @@ function ContactForm({ user }) {
     api('/enquiries', { method: 'POST', body: { ...f, topic, program } })
   )
 
+  const handleBack = () => {
+    const from = location.state?.from
+    if (typeof from === 'string' && from.startsWith('/services/')) {
+      navigate(from, { replace: true })
+      return
+    }
+    if (window.history.length > 1) {
+      navigate(-1)
+    } else {
+      navigate('/')
+    }
+  }
+
   return (
     <AuthLayout
       title="Contact us"
       subtitle="Tell us what you are working on and we will get back to you."
       footer={
-        <>
-          Prefer email?{' '}
-          <a href="mailto:contact@aakde.com" className="text-accent underline">contact@aakde.com</a>
-        </>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onClick={handleBack} className="text-accent underline">
+            ← Go back
+          </button>
+          <span>
+            Prefer email?{' '}
+            <a href="mailto:contact@aakde.com" className="text-accent underline">
+              contact@aakde.com
+            </a>
+          </span>
+        </div>
       }
     >
       <form onSubmit={submit} noValidate className="grid gap-5">

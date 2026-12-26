@@ -173,7 +173,7 @@ export default function TestRunner({ test, onSubmit }) {
     { answered: 0, 'answered-marked': 0, marked: 0, 'not-answered': 0, 'not-visited': 0 }
   )
   const answeredTotal = counts.answered + counts['answered-marked']
-  const topicLabel = q.topicName || q.topic || ''
+  const topicLabel = q.sectionName || q.topicName || q.topic || ''
 
   return (
     <div className="flex flex-col">

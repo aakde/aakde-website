@@ -63,6 +63,9 @@ function formatQuestionForClient(q, marks, negativeMarks, isRepeat = false) {
     id: q.id,
     text: q.text,
     type: q.type,
+    topicId: q.topicId ?? null,
+    topicName: q.topicName ?? null,
+    sectionName: q.sectionName ?? null,
     marks: Number(marks),
     negativeMarks: Number(negativeMarks),
     isRepeat: Boolean(isRepeat),
@@ -173,11 +176,13 @@ router.get('/tests/:slug', async (req, res) => {
     return res.status(404).json({ error: 'Test not found' })
   }
 
-  const [exam, paper, links] = await Promise.all([
+  const [exam, paper, links, allTopics] = await Promise.all([
     P.Exam.where({ id: test.examId }).first(),
     test.paperId ? P.Paper.where({ id: test.paperId }).first() : Promise.resolve(null),
     P.TestQuestion.where({ testId: test.id }).orderBy((l) => l.position.asc()).all(),
+    P.Topic.all(),
   ])
+  const topicNameById = new Map(allTopics.map((t) => [t.id, t.name]))
 
   const questions = (
     await Promise.all(
@@ -192,6 +197,9 @@ router.get('/tests/:slug', async (req, res) => {
           id: q.id,
           text: q.text,
           type: q.type,
+          topicId: q.topicId ?? null,
+          topicName: topicNameById.get(q.topicId) ?? null,
+          sectionName: topicNameById.get(q.topicId) ?? null,
           marks: Number(link.marks),
           negativeMarks: Number(link.negativeMarks),
           options: q.options.map((opt) => ({ id: opt.id, text: opt.text })),
@@ -272,7 +280,13 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
         fallbackQuestionCount: resumedFallbackCount,
         questions: items.map((item) =>
           formatQuestionForClient(
-            { id: item.questionId, ...item.snapshot },
+            {
+              id: item.questionId,
+              topicId: item.snapshot?.topicId ?? null,
+              topicName: item.snapshot?.topicName ?? null,
+              sectionName: item.snapshot?.sectionName ?? null,
+              ...item.snapshot,
+            },
             item.marks,
             item.negativeMarks,
             Boolean(item.snapshot?.isRepeat)
@@ -285,9 +299,11 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
     let fallbackQuestionCount = 0
 
     if (!blueprint || blueprint.length === 0) {
-      const links = await P.TestQuestion.where({ testId: test.id })
-        .orderBy((l) => l.position.asc())
-        .all()
+      const [links, allTopics] = await Promise.all([
+        P.TestQuestion.where({ testId: test.id }).orderBy((l) => l.position.asc()).all(),
+        P.Topic.all(),
+      ])
+      const topicNameById = new Map(allTopics.map((t) => [t.id, t.name]))
 
       if (!links || links.length === 0) {
         return res.status(400).json({ error: 'Test has no topic blueprint or questions configured' })
@@ -302,8 +318,11 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
 
             if (!q || q.status !== 'PUBLISHED') return null
 
+            const topicName = topicNameById.get(q.topicId) ?? null
             return {
               question: q,
+              topicName,
+              sectionName: topicName,
               marks: Number(link.marks ?? 1),
               negativeMarks: Number(link.negativeMarks ?? 0),
               isRepeat: false,
@@ -353,24 +372,13 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       ])
 
       const paperById = new Map(allPapers.map((p) => [p.id, p]))
-      const childrenByParent = new Map()
-      for (const t of allTopics) {
-        if (!t.parentId) continue
-        const list = childrenByParent.get(t.parentId) ?? []
-        list.push(t.id)
-        childrenByParent.set(t.parentId, list)
-      }
+      const topicNameById = new Map(allTopics.map((t) => [t.id, t.name]))
 
       const pickedInThisTest = new Set()
 
       for (const bucket of blueprint) {
         const baseIds = Array.isArray(bucket.topicIds) ? bucket.topicIds : []
         const topicSet = new Set(baseIds)
-        for (const tid of baseIds) {
-          for (const childId of childrenByParent.get(tid) ?? []) {
-            topicSet.add(childId)
-          }
-        }
 
         const availablePool = allPublished.filter(
           (q) =>
@@ -414,18 +422,19 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
 
         const marks = Number(bucket.marks ?? 1)
         const negativeMarks = Number(bucket.negativeMarks ?? 0)
+        const sectionName = bucket.label ?? null
 
         for (const q of chosenUnseen) {
+          const topicName = topicNameById.get(q.topicId) ?? sectionName
           pickedInThisTest.add(q.id)
-          picked.push({ question: q, marks, negativeMarks, isRepeat: false })
+          picked.push({ question: q, topicName, sectionName, marks, negativeMarks, isRepeat: false })
         }
         for (const q of chosenFallback) {
+          const topicName = topicNameById.get(q.topicId) ?? sectionName
           pickedInThisTest.add(q.id)
-          picked.push({ question: q, marks, negativeMarks, isRepeat: true })
+          picked.push({ question: q, topicName, sectionName, marks, negativeMarks, isRepeat: true })
         }
       }
-
-      shuffleInPlace(picked)
     }
 
     const expiresMs = nowMs + test.durationMinutes * 60 * 1000
@@ -444,7 +453,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
     })
 
     for (let i = 0; i < picked.length; i++) {
-      const { question, marks, negativeMarks, isRepeat } = picked[i]
+      const { question, topicName, sectionName, marks, negativeMarks, isRepeat } = picked[i]
       await P.AttemptItem.create({
         id: randomUUID(),
         attemptId,
@@ -454,6 +463,8 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
           text: question.text,
           type: question.type,
           topicId: question.topicId ?? null,
+          topicName,
+          sectionName: sectionName ?? null,
           examId: question.examId ?? null,
           paperId: question.paperId ?? null,
           explanation: question.explanation ?? null,
@@ -486,8 +497,8 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       duration: test.durationMinutes,
       instructions: test.instructions,
       fallbackQuestionCount,
-      questions: picked.map(({ question, marks, negativeMarks, isRepeat }) =>
-        formatQuestionForClient(question, marks, negativeMarks, isRepeat)
+      questions: picked.map(({ question, topicName, sectionName, marks, negativeMarks, isRepeat }) =>
+        formatQuestionForClient({ ...question, topicName, sectionName }, marks, negativeMarks, isRepeat)
       ),
     })
   } catch (err) {

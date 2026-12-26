@@ -145,6 +145,114 @@ function MathPreviewBox({ label, value, placeholder = 'Preview appears here…',
   )
 }
 
+function TopicCombobox({
+  value,
+  onChange,
+  options,
+  placeholder = 'Search or pick a topic…',
+  allowEmpty = false,
+  emptyLabel = 'All topics',
+  className = '',
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const wrapRef = useRef(null)
+
+  const selected = useMemo(
+    () => options.find((o) => o.id === value) ?? null,
+    [options, value]
+  )
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return options
+    return options.filter((o) => o.label.toLowerCase().includes(q))
+  }, [options, query])
+
+  useEffect(() => {
+    if (!open) return
+    const onDocClick = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [open])
+
+  const selectValue = (nextId) => {
+    onChange(nextId)
+    setQuery('')
+    setOpen(false)
+  }
+
+  return (
+    <div ref={wrapRef} className={`relative min-w-0 ${className}`}>
+      <div className="flex items-center">
+        <input
+          type="text"
+          value={open ? query : selected?.label ?? (allowEmpty ? emptyLabel : '')}
+          placeholder={placeholder}
+          onFocus={() => {
+            setQuery('')
+            setOpen(true)
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            if (!open) setOpen(true)
+          }}
+          className={`w-full min-w-0 border ${DASH} bg-paper px-3 py-2 text-sm text-main`}
+        />
+        {allowEmpty && value && (
+          <button
+            type="button"
+            onClick={() => selectValue('')}
+            aria-label="Clear topic filter"
+            className={`ml-1 border ${DASH} px-2 py-2 text-xs text-soft hover:text-main`}
+          >
+            ×
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div
+          role="listbox"
+          className={`absolute z-30 mt-1 max-h-64 w-full overflow-y-auto border ${DASH} bg-paper shadow-lg`}
+        >
+          {allowEmpty && (
+            <button
+              type="button"
+              onClick={() => selectValue('')}
+              className={`block w-full px-3 py-2 text-left text-sm hover:bg-main/10 ${
+                value === '' ? 'bg-main/10 font-semibold' : ''
+              }`}
+            >
+              {emptyLabel}
+            </button>
+          )}
+          {filtered.length === 0 ? (
+            <div className="px-3 py-2 text-xs italic text-soft">No matching topics</div>
+          ) : (
+            filtered.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => selectValue(t.id)}
+                className={`block w-full px-3 py-2 text-left text-sm hover:bg-main/10 ${
+                  t.id === value ? 'bg-main/10 font-semibold' : ''
+                }`}
+              >
+                {t.label}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function AdminQuestions() {
   const { logout } = useAuth()
 
@@ -389,7 +497,8 @@ export default function AdminQuestions() {
       }),
     }))
   }
-    const addProvRow = () =>
+
+  const addProvRow = () =>
     setForm((f) => ({
       ...f,
       yearMonthPaperRows: [
@@ -401,7 +510,6 @@ export default function AdminQuestions() {
   const setProvRow = (idx, patch) =>
     setForm((f) => {
       const rows = f.yearMonthPaperRows.map((r, i) => (i === idx ? { ...r, ...patch } : r))
-      // Picking a paper in a row also ticks it in the exams and papers list
       const paperIds =
         patch.paperId && !f.paperIds.includes(patch.paperId) ? [...f.paperIds, patch.paperId] : f.paperIds
       return { ...f, yearMonthPaperRows: rows, paperIds, paperId: paperIds[0] ?? '' }
@@ -438,7 +546,7 @@ export default function AdminQuestions() {
         }
       }
 
-            const provRows = form.yearMonthPaperRows.map((r) => ({
+      const provRows = form.yearMonthPaperRows.map((r) => ({
         examId: String(r.examId ?? '').trim(),
         paperId: r.paperId || null,
         year: Number(r.year),
@@ -618,7 +726,7 @@ export default function AdminQuestions() {
                         const nextPaperIds = nextOn
                           ? f.paperIds
                           : f.paperIds.filter((id) => !dropPaperIds.has(id))
-                         return {
+                        return {
                           ...f,
                           examIds: nextExamIds,
                           paperIds: nextPaperIds,
@@ -646,7 +754,7 @@ export default function AdminQuestions() {
                               const nextPaperIds = exists
                                 ? f.paperIds.filter((id) => id !== p.id)
                                 : [...f.paperIds, p.id]
-                                                            return {
+                              return {
                                 ...f,
                                 paperIds: nextPaperIds,
                                 paperId: nextPaperIds[0] ?? '',
@@ -669,7 +777,7 @@ export default function AdminQuestions() {
           })}
         </fieldset>
 
-                <fieldset className={`grid gap-3 border ${DASH} p-3`}>
+        <fieldset className={`grid gap-3 border ${DASH} p-3`}>
           <legend className="px-1 text-sm font-medium">Asked in (year, month, paper)</legend>
 
           <label className="grid gap-1 text-sm md:max-w-xs">
@@ -761,18 +869,15 @@ export default function AdminQuestions() {
         </fieldset>
 
         <div className="grid gap-4 md:grid-cols-4">
-          <label className="grid min-w-0 gap-1 text-sm">
+          <div className="grid min-w-0 gap-1 text-sm">
             <span>Topic</span>
-            <select
+            <TopicCombobox
               value={form.topicId}
-              onChange={(e) => setForm({ ...form, topicId: e.target.value })}
-              className={`w-full min-w-0 border ${DASH} bg-paper px-3 py-2`}
-            >
-              {topicChoices.map((t) => (
-                <option key={t.id} value={t.id}>{t.label}</option>
-              ))}
-            </select>
-          </label>
+              onChange={(topicId) => setForm((prev) => ({ ...prev, topicId }))}
+              options={topicChoices}
+              placeholder="Search topic…"
+            />
+          </div>
 
           <label className="grid min-w-0 gap-1 text-sm">
             <span>Type</span>
@@ -975,16 +1080,15 @@ export default function AdminQuestions() {
               <option key={ex.id} value={ex.id}>{ex.name}</option>
             ))}
           </select>
-          <select
+          <TopicCombobox
             value={topicFilter}
-            onChange={(e) => setTopicFilter(e.target.value)}
-            className={`border ${DASH} bg-paper px-3 py-2 text-sm`}
-          >
-            <option value="">All topics</option>
-            {topicChoices.map((t) => (
-              <option key={t.id} value={t.id}>{t.label}</option>
-            ))}
-          </select>
+            onChange={(nextTopicId) => setTopicFilter(nextTopicId)}
+            options={topicChoices}
+            allowEmpty
+            emptyLabel="All topics"
+            placeholder="Filter by topic…"
+            className="w-60"
+          />
           <button
             type="button"
             onClick={() => {
@@ -1052,8 +1156,8 @@ export default function AdminQuestions() {
                 <span className="text-xs italic text-soft">Unassigned to any exam test/blueprint</span>
               )}
             </div>
-            
-              {((q.yearMonthPaperRows ?? []).length > 0 || q.sourceCode) && (
+
+            {((q.yearMonthPaperRows ?? []).length > 0 || q.sourceCode) && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
                 {(q.yearMonthPaperRows ?? []).map((r) => (
                   <span

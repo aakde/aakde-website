@@ -1,34 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { DASH } from '../../../components/ui'
 import { Legend, STATUS_CLASS, statusOf } from './status'
+import { normalizeMathText } from '../../../lib/mathText'
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 const ghostBtn = 'btn border border-main/30 text-main hover:bg-main/10'
 
-function normalizeMathHtml(raw = '') {
-  let s = String(raw)
-
-  s = s.split('\\\\(').join('\\(')
-  s = s.split('\\\\)').join('\\)')
-  s = s.split('\\\\[').join('\\[')
-  s = s.split('\\\\]').join('\\]')
-  s = s.replace(/\\\\(?=[A-Za-z{}()[\]])/g, '\\')
-
-  s = s.replace(/\\?\s*ight\b/g, '\\right')
-  s = s.replace(/(\s|\\)\beq\b/g, '$1\\neq')
-  s = s.replace(/(\s|\\)\bho\b/g, '$1\\rho')
-  s = s.replace(/(?<![\\A-Za-z])forall(?![A-Za-z])/g, '\\forall')
-
-  s = s.replace(/(\\\(|\\\[)([\s\S]*?)(\\\)|\\\])/g, (_, open, body, close) => {
-    const cleanBody = body.replace(/[\r\n]+/g, ' ').trim()
-    return `${open}${cleanBody}${close}`
-  })
-
-  return s
-}
 
 function MathLineText({ text }) {
-  const lines = normalizeMathHtml(text).split(/<br\s*\/?>/i)
+  const lines = normalizeMathText(text).split(/<br\s*\/?>/i)
   return (
     <>
       {lines.map((line, idx) => (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../lib/api'
 import useAuth from '../../hooks/useAuth'
 import { DASH } from '../../components/ui'
+import { normalizeMathText } from '../../lib/mathText'
 
 const PAGE_SIZE = 15
 
@@ -59,28 +60,6 @@ function topicOptions(topics) {
       return { id: t.id, label: parts.join(' › ') }
     })
     .sort((a, b) => a.label.localeCompare(b.label))
-}
-
-function normalizeMathText(raw = '') {
-  let s = String(raw)
-
-  s = s.split('\\\\(').join('\\(')
-  s = s.split('\\\\)').join('\\)')
-  s = s.split('\\\\[').join('\\[')
-  s = s.split('\\\\]').join('\\]')
-  s = s.replace(/\\\\(?=[A-Za-z{}()[\]])/g, '\\')
-
-  s = s.replace(/\\?\s*ight\b/g, '\\right')
-  s = s.replace(/(\s|\\)\beq\b/g, '$1\\neq')
-  s = s.replace(/(\s|\\)\bho\b/g, '$1\\rho')
-  s = s.replace(/(?<![\\A-Za-z])forall(?![A-Za-z])/g, '\\forall')
-
-  s = s.replace(/(\\\(|\\\[)([\s\S]*?)(\\\)|\\\])/g, (_, open, body, close) => {
-    const cleanBody = body.replace(/[\r\n]+/g, ' ').trim()
-    return `${open}${cleanBody}${close}`
-  })
-
-  return s
 }
 
 function MathLineText({ text }) {

@@ -1,18 +1,18 @@
-# AAKDE Website
+# AAKDE
 
-Frontend for AAKDE, a quantitative analytics firm.
+Full-stack web application for **AAKDE**, covering quantitative analytics services, training programs, enquiries, and mock examinations.
 
-## Tech
-React (Vite), Tailwind CSS v4, GSAP ScrollTrigger, Lucide icons
+## Structure
 
-## Run locally
-npm install
-npm run dev
+- `frontend/` — React (Vite), Tailwind CSS v4, GSAP ScrollTrigger, MathJax-aware test runner, and standardized service pages (`Paramarsh`, `Kaushalya`, `Sahyog`, `Sarav`).
+- `backend/` — Node.js API, exam/test routes, Prisma/PostgreSQL data layer, and `/enquiries` handling.
 
-## Highlights
-- Scroll-driven hero that crops into a chart card (clip-path + ScrollTrigger)
-- Reveal and parallax effects through `data-reveal` / `data-speed` attributes
-- Dark/light theme switch via `data-theme` in `index.html`
-- Validated contact form (frontend only)
+## Local Setup
 
-Built with AI assistance, as permitted.
+### 1. Environment variables
+Copy the example templates and fill in local values (never commit `.env` files):
+
+```bash
+cp backend/.env.example backend/.env
+# If using a frontend example file:
+# cp frontend/.env.example frontend/.env

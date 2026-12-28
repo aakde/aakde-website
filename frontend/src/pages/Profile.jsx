@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { ChevronDown, Menu, X } from 'lucide-react'
 import useAuth from '../hooks/useAuth'
 import { getMyAttempts } from '../features/sarav/testsApi' // adjust import path if needed
 import { api } from '../lib/api'
 import { DASH } from '../components/ui'
 import StudentGrowthView from '../components/StudentGrowthView'
+import AccountMenu from '../components/AccountMenu'
+import { navLinks, services } from '../data'
+import { lastAdminPath } from '../lib/access'
 import logo from '../assets/aakde_logo.png'
 
 function fmtScore(n) {
@@ -29,12 +33,67 @@ function fmtDate(value) {
 
 const fetchGrowth = (url) => api(url.startsWith('/api') ? url.slice(4) : url)
 
+const navLink = 'text-main/80 transition hover:text-main'
+
+function ProfileServicesMenu({ pathname, onNavigate }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+
+  useEffect(() => { setOpen(false) }, [pathname])
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e) => { if (!box.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((o) => !o)}
+        className={`flex items-center gap-1 ${navLink}`}
+      >
+        Services
+        <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <ul className="mt-2 space-y-1 pl-3 md:absolute md:left-1/2 md:top-full md:z-20 md:mt-3 md:w-72 md:-translate-x-1/2 md:rounded-xl md:border md:border-line md:bg-navy md:p-2 md:pl-2 md:shadow-2xl">
+          {services.map(({ slug, name, word }) => (
+            <li key={slug}>
+              <Link
+                to={`/services/${slug}`}
+                onClick={() => { setOpen(false); onNavigate?.() }}
+                className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm text-main/85 transition hover:bg-white/10 hover:text-main"
+              >
+                <span>{name}</span>
+                {word && <span aria-hidden="true" className="font-dev text-highlight">{word}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export default function Profile() {
-  const { user, isLoggedIn, ready, logout } = useAuth()
-  const navigate = useNavigate()
+  const { user, isLoggedIn, ready } = useAuth()
+  const location = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
   const [attempts, setAttempts] = useState([])
   const [loadingAttempts, setLoadingAttempts] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const isStaff = ['ADMIN', 'STAFF'].includes(user?.role)
 
   useEffect(() => {
     if (!ready || !isLoggedIn) return
@@ -78,28 +137,67 @@ export default function Profile() {
   }, [attempts])
 
   if (!ready) return null
-  if (!isLoggedIn) return <Navigate to="/login" replace />
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/')
-  }
+  if (!isLoggedIn) return <Navigate to="/login" replace state={{ from: location.pathname }} />
 
   return (
     <div data-theme="light" className="min-h-svh bg-white text-main">
-      <header data-theme="dark" className="bg-navy text-main">
-        <div className="wrap flex h-18 items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-3">
+      <header data-theme="dark" className="sticky top-0 z-10 border-b border-line bg-navy text-main">
+        <div className="wrap relative flex h-18 items-center justify-between gap-6">
+          <Link to="/" className="shrink-0">
             <img src={logo} alt="AAKDE" className="h-10 w-auto" />
           </Link>
-          <nav className="flex items-center gap-5 text-sm">
-            <Link to="/services/sarav" className="text-main/80 transition hover:text-main">
-              SARAV Tests
-            </Link>
-            <button type="button" onClick={handleLogout} className="text-main/80 transition hover:text-main">
-              Log out
+
+          <div className="flex items-center gap-4 md:gap-7">
+            <nav
+              aria-label="Profile navigation"
+              className={`${
+                menuOpen ? 'flex' : 'hidden'
+              } absolute left-0 right-0 top-18 flex-col gap-3 border-b border-line bg-navy px-6 py-4 text-sm md:static md:flex md:flex-row md:items-center md:gap-7 md:border-0 md:bg-transparent md:bg-none md:p-0`}
+            >
+              {navLinks.map((l) => {
+                if (l.id === 'services') {
+                  return (
+                    <ProfileServicesMenu
+                      key={l.id}
+                      pathname={location.pathname}
+                      onNavigate={() => setMenuOpen(false)}
+                    />
+                  )
+                }
+
+                const Item = l.id === 'contact' ? Link : 'a'
+                const target = l.id === 'contact' ? { to: '/contact' } : { href: `/#${l.id}` }
+
+                return (
+                  <Item key={l.id} {...target} onClick={() => setMenuOpen(false)} className={navLink}>
+                    {l.label}
+                  </Item>
+                )
+              })}
+
+              {isStaff && (
+                <Link
+                  to={lastAdminPath()}
+                  onClick={() => setMenuOpen(false)}
+                  className="font-medium text-accent transition hover:underline"
+                >
+                  Admin
+                </Link>
+              )}
+            </nav>
+
+            <AccountMenu />
+
+            <button
+              type="button"
+              aria-label="Toggle navigation"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+              className="text-main md:hidden"
+            >
+              {menuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
-          </nav>
+          </div>
         </div>
       </header>
 
@@ -116,6 +214,9 @@ export default function Profile() {
               </Link>
               <Link to="/services/sarav" className="btn btn-ghost px-5 py-2.5 text-sm">
                 Browse Exams
+              </Link>
+              <Link to="/contact" className="btn btn-ghost px-5 py-2.5 text-sm">
+                Contact Support
               </Link>
             </div>
           </div>

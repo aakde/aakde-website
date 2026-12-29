@@ -1,6 +1,6 @@
-import { expertise, expertiseIntro } from '../data'
-import SectionHead from './SectionHead'
-import { DASH } from './ui'
+import { expertise, expertiseIntro } from '../../data'
+import SectionHead from '../SectionHead'
+import { DASH } from '../ui'
 
 export default function Expertise() {
   return (

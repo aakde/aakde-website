@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
-import { services, servicesIntro } from '../data'
-import SectionHead from './SectionHead'
-import { DASH } from './ui'
+import { services, servicesIntro } from '../../data'
+import SectionHead from '../SectionHead'
+import { DASH } from '../ui'
 
 /*
   Large screens: four panels in one row. The panel you hover or focus opens up to show its text and link,

@@ -1,4 +1,4 @@
-import { DIGITS } from './ui'
+import { DIGITS } from '../ui'
 
 const STAGE_H = 'h-[88svh] min-h-[520px]'
 

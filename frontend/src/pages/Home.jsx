@@ -1,12 +1,12 @@
 import useScrollEffects from '../hooks/useScrollEffects'
 import Navbar from '../components/Navbar'
-import Hero from '../components/Hero'
+import Hero from '../components//home/Hero'
 import Blend from '../components/Blend'
-import About from '../components/About'
-import Expertise from '../components/Expertise'
-import Services from '../components/Services'
-import Values from '../components/Values'
-import Contact from '../components/Contact'
+import About from '../components/home/About'
+import Expertise from '../components/home/Expertise'
+import Services from '../components/home/Services'
+import Values from '../components/home/Values'
+import Contact from '../components/home/Contact'
 import Footer from '../components/Footer'
 
 export default function Home() {

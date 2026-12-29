@@ -1,6 +1,6 @@
 import { useRef } from 'react'
-import SectionHead from './SectionHead'
-import useWordReveal from '../hooks/useWordReveal'
+import SectionHead from '../SectionHead'
+import useWordReveal from '../../hooks/useWordReveal'
 
 export default function About() {
   const sectionRef = useRef(null)

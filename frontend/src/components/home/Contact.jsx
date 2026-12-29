@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import SectionHead from './SectionHead'
+import SectionHead from '../SectionHead'
 
 export default function Contact() {
   return (

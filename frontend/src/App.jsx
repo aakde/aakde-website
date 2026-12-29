@@ -7,13 +7,16 @@ import Register from './pages/Register'
 import ContactPage from './pages/ContactPage'
 import Sarav from './features/sarav/pages/Sarav'
 import TestPage from './features/sarav/pages/TestPage'
-import Kaushalya from './pages/services/Kaushalya'
+import Kaushalya from './features/kaushalya/pages/Kaushalya'
 import Paramarsh from './pages/services/Paramarsh'
 import Sahyog from './pages/services/Sahyog'
 import { api } from './lib/api'
 import { signIn, signOut, markAuthReady } from './lib/access'
 import Profile from './pages/Profile' 
-import RequireStaff from './components/admin/RequireStaff'
+import RequireStaff from './components/guards/RequireStaff'
+import RequireLogin from './components/guards/RequireLogin'
+import PythonEbook from './features/kaushalya/pages/PythonEbook'
+
 
 const AdminEnquiries = lazy(() => import('./pages/admin/AdminEnquiries'))
 const AdminQuestions = lazy(() => import('./pages/admin/AdminQuestions'))
@@ -36,7 +39,7 @@ export default function App() {
     <>
       <ScrollToTop />
       <Suspense fallback={<p role="status" className="p-10 text-soft">Loading…</p>}>
-      <Routes>
+            <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -47,14 +50,17 @@ export default function App() {
         <Route path="/services/paramarsh" element={<Paramarsh />} />
         <Route path="/services/sahyog" element={<Sahyog />} />
         <Route path="/sarav/test/:id" element={<TestPage />} />
+        <Route
+          path="/ebooks/scientific-python"
+          element={<RequireLogin><PythonEbook /></RequireLogin>}
+        />
         <Route path="/admin" element={<RequireStaff />}>
-        <Route index element={<Navigate to="enquiries" replace />} />
-        <Route path="enquiries" element={<AdminEnquiries />} />
-        <Route path="questions" element={<AdminQuestions />} />
-        <Route path="students" element={<AdminStudents />} />
-        <Route path="nps" element={<AdminNps />} />
-        
-        <Route path="*" element={<Navigate to="enquiries" replace />} />
+          <Route index element={<Navigate to="enquiries" replace />} />
+          <Route path="enquiries" element={<AdminEnquiries />} />
+          <Route path="questions" element={<AdminQuestions />} />
+          <Route path="students" element={<AdminStudents />} />
+          <Route path="nps" element={<AdminNps />} />
+          <Route path="*" element={<Navigate to="enquiries" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

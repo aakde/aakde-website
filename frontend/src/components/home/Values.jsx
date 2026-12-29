@@ -1,7 +1,7 @@
-import { values } from '../data'
-import SectionHead from './SectionHead'
-import Badge from './Badge'
-import { DASH } from './ui'
+import { values } from '../../data'
+import SectionHead from '../SectionHead'
+import Badge from '../Badge'
+import { DASH } from '../ui'
 
 export default function Values() {
   return (

@@ -21,17 +21,17 @@ export default function ServiceLayout({ name, word, subtitle, tagline, ctas, abo
           pt-18 clears the fixed navbar; remove it if your Navbar is sticky or in normal flow. */}
       <section
         data-theme="dark"
-        className="relative flex min-h-[88svh] flex-col justify-center overflow-hidden bg-navy  text-main"
+        className="relative flex min-h-[max(88svh,520px)] flex-col overflow-hidden bg-navy text-main"
       >
         <div
-          aria-hidden="true"
-          data-speed="0.3"
-          className="pointer-events-none absolute inset-x-0 inset-y-[-20%] select-none overflow-hidden break-all font-mono text-[13px] leading-[1.35] tracking-[0.35em] text-white/[0.10] will-change-transform mask-[radial-gradient(75%_85%_at_72%_40%,black,transparent)]"
-        >
-          {DIGITS}
-        </div>
+  aria-hidden="true"
+  data-speed="0.3"
+  className="pointer-events-none absolute -inset-x-10 -inset-y-24 select-none overflow-hidden break-all font-mono text-[13px] leading-[1.35] tracking-[0.35em] text-white/[0.10] will-change-transform mask-[radial-gradient(ellipse_65%_75%_at_72%_45%,rgba(0,0,0,0.9)_0%,rgba(0,0,0,0.35)_55%,transparent_100%)]"
+>
+  {DIGITS}
+</div>
 
-        <div className="wrap relative py-16 md:py-20">
+        <div className="wrap relative pb-16 pt-[max(6rem,calc(44svh-7rem))]">
           <div>
             <p className="mb-3 animate-[rise_.8s_both] flex items-center gap-3 font-display text-xs font-semibold uppercase tracking-[0.22em] text-main md:text-sm">
               <span aria-hidden="true" className="h-px w-8 bg-main" />

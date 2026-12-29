@@ -1,6 +1,6 @@
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import useAuth from '../../hooks/useAuth'
-import AdminLayout from './AdminLayout'
+import AdminLayout from '../admin/AdminLayout'
 
 export default function RequireStaff() {
   const { user, isLoggedIn, ready } = useAuth()

@@ -13,6 +13,16 @@ function round3(value) {
   return Number(Number(value).toFixed(3))
 }
 
+function parseTimestampMs(value) {
+  if (!value) return NaN
+  if (value instanceof Date) return value.getTime()
+  const raw = String(value).trim()
+  if (!raw) return NaN
+  const normalized = raw.includes(' ') ? raw.replace(' ', 'T') : raw
+  const hasZone = /(Z|[+-]\d{2}(:?\d{2})?)$/i.test(normalized.slice(10))
+  return Date.parse(hasZone ? normalized : `${normalized}Z`)
+}
+
 function summarizeBlueprint(blueprint) {
   if (!Array.isArray(blueprint) || blueprint.length === 0) {
     return null
@@ -257,7 +267,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       .all()
 
     const nowMs = Date.now()
-    const activeAttempt = inProgress.find((a) => Date.parse(a.expiresAt) > nowMs)
+    const activeAttempt = inProgress.find((a) => parseTimestampMs(a.expiresAt) > nowMs)
     if (activeAttempt) {
       const items = await P.AttemptItem.where({ attemptId: activeAttempt.id })
         .orderBy((item) => item.position.asc())
@@ -293,6 +303,41 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
           )
         ),
       })
+    }
+
+    // Require an unused, non-expired PAID order before starting a new paid attempt
+    const isPaidTest = test.access === 'PAID' || Number(test.priceInPaise ?? 0) > 0
+    let qualifyingOrder = null
+
+    if (isPaidTest) {
+      const [orders, testAttempts] = await Promise.all([
+        P.Order.where({
+          userId,
+          testId: test.id,
+          status: 'PAID',
+        })
+          .orderBy((o) => o.createdAt.desc())
+          .all(),
+        P.Attempt.where({ testId: test.id }).all(),
+      ])
+
+      const usedOrderIds = new Set(testAttempts.map((a) => a.orderId).filter(Boolean))
+
+      qualifyingOrder = orders.find((o) => {
+        if (usedOrderIds.has(o.id)) return false
+        const usableUntilMs = parseTimestampMs(o.usableUntil)
+        if (!Number.isNaN(usableUntilMs) && usableUntilMs <= nowMs) return false
+        return true
+      })
+
+      if (!qualifyingOrder) {
+        return res.status(402).json({
+          error: 'PAYMENT_REQUIRED',
+          testSlug: test.slug,
+          priceInPaise: Number(test.priceInPaise ?? 0),
+          currency: test.currency ?? 'INR',
+        })
+      }
     }
 
     let picked = []
@@ -352,7 +397,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
 
       for (let i = 0; i < finalizedAttempts.length; i++) {
         const att = finalizedAttempts[i]
-        const seenMs = Date.parse(att.submittedAt || att.startedAt || 0) || 0
+        const seenMs = parseTimestampMs(att.submittedAt || att.startedAt) || 0
         for (const item of itemBatches[i]) {
           const prev = historyByQuestionId.get(item.questionId)
           const needsRetry =
@@ -446,6 +491,7 @@ router.post('/tests/:slug/start', requireAuth, async (req, res) => {
       id: attemptId,
       userId,
       testId: test.id,
+      ...(qualifyingOrder ? { orderId: qualifyingOrder.id } : {}),
       status: 'IN_PROGRESS',
       startedAt,
       expiresAt,

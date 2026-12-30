@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 const router = Router()
 const P = db.orm.public
 const NPS_COMMENT_MAX = 1000
+const SUBMIT_GRACE_MS = 60 * 1000
 
 function setsEqual(a = [], b = []) {
   if (a.length !== b.length) return false
@@ -21,6 +22,16 @@ function setsEqual(a = [], b = []) {
 
 function round3(value) {
   return Number(Number(value).toFixed(3))
+}
+
+function parseTimestampMs(value) {
+  if (!value) return NaN
+  if (value instanceof Date) return value.getTime()
+  const raw = String(value).trim()
+  if (!raw) return NaN
+  const normalized = raw.includes(' ') ? raw.replace(' ', 'T') : raw
+  const hasZone = /(Z|[+-]\d{2}(:?\d{2})?)$/i.test(normalized.slice(10))
+  return Date.parse(hasZone ? normalized : `${normalized}Z`)
 }
 
 function toUtcTimestampString(dateObj = new Date()) {
@@ -58,6 +69,18 @@ router.post('/attempts/:attemptId/submit', requireAuth, async (req, res) => {
         status: attempt.status,
         score: round3(attempt.score ?? 0),
         maxScore: round3(attempt.maxScore ?? 0),
+      })
+    }
+
+    const expiresMs = parseTimestampMs(attempt.expiresAt)
+    if (!Number.isNaN(expiresMs) && Date.now() > expiresMs + SUBMIT_GRACE_MS) {
+      await P.Attempt.where({ id: attemptId }).update({
+        status: 'EXPIRED',
+      })
+      return res.status(410).json({
+        error: 'ATTEMPT_EXPIRED',
+        status: 'EXPIRED',
+        expiresAt: attempt.expiresAt,
       })
     }
 
@@ -275,6 +298,5 @@ router.post('/attempts/:attemptId/nps', requireAuth, async (req, res) => {
     return res.status(500).json({ error: 'Failed to save feedback' })
   }
 })
-
 
 export default router

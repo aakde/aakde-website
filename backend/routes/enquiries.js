@@ -9,7 +9,18 @@ const router = Router()
 const P = db.orm.public
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const TOPICS = { general: 'GENERAL', ojt: 'OJT', corporate: 'CORPORATE', program: 'PROGRAM', consulting: 'CONSULTING', support: 'SUPPORT' }
+const TOPICS = {
+  general: 'GENERAL',
+  ojt: 'OJT',
+  corporate: 'CORPORATE',
+  program: 'PROGRAM',
+  consulting: 'CONSULTING',
+  paramarsh: 'CONSULTING',
+  'paramarsh-audit': 'CONSULTING',
+  'paramarsh-sprint': 'CONSULTING',
+  'paramarsh-brief': 'CONSULTING',
+  support: 'SUPPORT',
+}
 const STATUSES = ['NEW', 'READ', 'REPLIED']
 const clean = (value, max) => String(value ?? '').trim().slice(0, max)
 

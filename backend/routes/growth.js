@@ -6,10 +6,15 @@ import { computeStudentGrowth } from '../services/studentGrowth.js'
 const router = Router()
 const P = db.orm.public
 
-function requireAdmin(req, res, next) {
-  const role = String(req.user?.role ?? '').toUpperCase()
-  if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-    return res.status(403).json({ error: 'Admin access required' })
+const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'STAFF'])
+
+function getRole(req) {
+  return String(req.user?.role ?? '').toUpperCase()
+}
+
+function requireStaff(req, res, next) {
+  if (!STAFF_ROLES.has(getRole(req))) {
+    return res.status(403).json({ error: 'Staff or admin access required' })
   }
   return next()
 }
@@ -38,21 +43,25 @@ router.get('/me/growth', requireAuth, async (req, res) => {
   }
 })
 
-// GET /api/admin/students/:userId/growth -> Admin-gated student growth + audit log
-router.get('/admin/students/:userId/growth', requireAuth, requireAdmin, async (req, res) => {
+// GET /api/admin/students/:userId/growth -> Staff/Admin-gated student growth + audit log
+router.get('/admin/students/:userId/growth', requireAuth, requireStaff, async (req, res) => {
   try {
     const { userId } = req.params
     const days = normalizeDays(req.query.days)
+    const role = getRole(req)
+    const viewerRole = role === 'STAFF' ? 'staff' : 'admin'
+
     const data = await computeStudentGrowth({
       userId,
       examId: req.query.examId || null,
       examSlug: req.query.examSlug || null,
       days,
-      viewerRole: 'admin',
+      viewerRole,
     })
 
-    console.info('[AUDIT] ADMIN_VIEW_STUDENT_GROWTH', {
-      adminId: req.user.id,
+    console.info(`[AUDIT] ${viewerRole.toUpperCase()}_VIEW_STUDENT_GROWTH`, {
+      actorId: req.user.id,
+      actorRole: role,
       targetUserId: userId,
       examSlug: req.query.examSlug || null,
       days,
@@ -66,7 +75,7 @@ router.get('/admin/students/:userId/growth', requireAuth, requireAdmin, async (r
 })
 
 // GET /api/admin/students -> Deduplicated student directory + topic-wise & attempt growth
-router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
+router.get('/admin/students', requireAuth, requireStaff, async (req, res) => {
   try {
     const days = normalizeDays(req.query.days)
     const examSlug = req.query.examSlug || null
@@ -88,11 +97,11 @@ router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
       attemptsByUser.set(a.userId, list)
     }
 
-    // Deduplicate users by id and normalized email
+    // Deduplicate users by id and normalized email, excluding staff/admin accounts
     const dedupedUsers = new Map()
     for (const u of users) {
       const role = String(u.role ?? '').toUpperCase()
-      if (role === 'ADMIN' || role === 'SUPER_ADMIN') continue
+      if (STAFF_ROLES.has(role)) continue
       const key = u.id || String(u.email ?? '').trim().toLowerCase()
       if (!key || dedupedUsers.has(key)) continue
       dedupedUsers.set(key, u)
@@ -119,7 +128,9 @@ router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
       const enriched = await Promise.all(
         batch.map(async (stu) => {
           const sortedAttempts = [...stu.userAttempts].sort(
-            (a, b) => Date.parse(a.submittedAt || a.startedAt || 0) - Date.parse(b.submittedAt || b.startedAt || 0)
+            (a, b) =>
+              Date.parse(a.submittedAt || a.startedAt || 0) -
+              Date.parse(b.submittedAt || b.startedAt || 0)
           )
 
           const attemptHistory = sortedAttempts.map((att, idx) => {
@@ -178,7 +189,7 @@ router.get('/admin/students', requireAuth, requireAdmin, async (req, res) => {
       students.push(...enriched)
     }
 
-    return res.json({ students })
+    return res.json({ filters: { days, examSlug }, students })
   } catch (err) {
     console.error('GET /api/admin/students error:', err)
     return res.status(500).json({ error: 'Failed to load students' })
@@ -195,7 +206,7 @@ function npsStats(rows) {
 }
 
 // GET /api/admin/nps?days=90|all -> overall NPS, score distribution, per-test, monthly trend, recent comments
-router.get('/admin/nps', requireAuth, requireAdmin, async (req, res) => {
+router.get('/admin/nps', requireAuth, requireStaff, async (req, res) => {
   try {
     const days = normalizeDays(req.query.days)
     const cutoffMs = days === 'all' ? null : Date.now() - days * 24 * 60 * 60 * 1000

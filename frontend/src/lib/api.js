@@ -1,5 +1,5 @@
 const rawBase = import.meta.env.VITE_API_URL
-const BASE =
+export const BASE =
   rawBase !== undefined
     ? rawBase.replace(/\/+$/, '')
     : import.meta.env.DEV

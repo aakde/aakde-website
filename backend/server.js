@@ -12,6 +12,7 @@ import adminQuestionRoutes from './routes/adminQuestions.js'
 import growthRoutes from './routes/growth.js'
 import rateLimit from 'express-rate-limit'
 import helmet from 'helmet'
+import { fileURLToPath } from 'node:url'
 
 
 const app = express()
@@ -35,6 +36,21 @@ app.use(
 )
 app.use(express.json({ limit: '1mb' }))
 app.use(cookieParser())
+// Login-only e-book
+const bookDir = fileURLToPath(new URL('./private/ebooks/scientific-python', import.meta.url))
+
+app.use(
+  '/api/ebooks/scientific-python',
+  loadUser,
+  (req, res, next) => {
+    if (!req.user) return res.redirect(`${allowedOrigins[0]}/ebooks/scientific-python`)
+    res.removeHeader('Content-Security-Policy') // the book's pages use inline scripts
+    res.set('Cache-Control', 'private, no-cache')
+    next()
+  },
+  express.static(bookDir)
+)
+
 app.use(
   '/api',
   rateLimit({

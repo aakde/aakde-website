@@ -1,22 +1,20 @@
-const BOOK_URL = 'https://sureshsigma.github.io/scientific-python-and-data-skills/'
+import { Link } from 'react-router-dom'
+import { BASE } from '../../../lib/api'
+
+const BOOK_URL = `${BASE}/api/ebooks/scientific-python/`
 
 export default function PythonEbook() {
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-8 pt-24">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Scientific Python and Data Skills</h1>
-          <p className="text-sm text-soft">By Suresh Parit</p>
-        </div>
-        <a href={BOOK_URL} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
-          Open full screen
-        </a>
+    <main className="mx-auto max-w-3xl px-4 pb-16 pt-24">
+      <h1 className="text-3xl font-semibold">Scientific Python and Data Skills</h1>
+      <p className="mt-1 text-soft">By Suresh Parit</p>
+      <p className="mt-4">30 chapters on Python, NumPy, Matplotlib, SciPy and scientific data analysis.</p>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <a href={BOOK_URL} className="btn btn-primary">Read book</a>
+        <Link to="/services/kaushalya" className="btn border border-accent text-accent">
+          Back to Kaushalya
+        </Link>
       </div>
-      <iframe
-        src={BOOK_URL}
-        title="Scientific Python and Data Skills e-book"
-        className="h-[80vh] w-full rounded-xl border border-slate-200 bg-white"
-      />
     </main>
   )
 }

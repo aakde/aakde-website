@@ -102,9 +102,9 @@ function isDemoTestRecord(test) {
     return true
   }
   if (Array.isArray(test.access)) {
-    return test.access.includes('DEMO')
+    return test.access.includes('FREE_DEMO')
   }
-  return test.access === 'DEMO'
+  return test.access === 'FREE_DEMO'
 }
 
 function matchesTestPaper(question, test, paperById) {

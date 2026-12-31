@@ -4,6 +4,8 @@ Full-stack web application for **AAKDE**: analytics services, training programs,
 
 Live site: https://aakde.com
 
+All mock tests are currently free. Paid access is planned.
+
 ## Services
 
 | Service | What it offers | Route |
@@ -66,3 +68,6 @@ frontend/src/
 
 See [docs/setup.md](docs/setup.md).
 API reference: [docs/api.md](docs/api.md).
+Database: [docs/database.md](docs/database.md).
+Architecture: [docs/architecture.md](docs/architecture.md).
+Deployment: [docs/deployment.md](docs/deployment.md).

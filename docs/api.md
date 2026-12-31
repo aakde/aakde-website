@@ -11,7 +11,7 @@ Login uses a session cookie, so browser requests must include credentials.
 | Public | No login needed |
 | User | Signed-in user |
 | Staff | `STAFF` or `ADMIN` role |
-| Admin | `ADMIN` or `SUPER_ADMIN` role (`STAFF` is refused) |
+| Admin | `ADMIN` role (`STAFF` is refused) |
 
 Common errors: `400` invalid input, `401` not signed in, `403` not allowed, `404` not found, `429` rate limited, `500` server error.
 
@@ -72,7 +72,7 @@ Multiple-select answers must match exactly. Skipped questions score zero and wro
 
 `message` must be 10 to 3000 characters. The account email replaces the submitted one. Limit: 10 enquiries per hour per connection.
 
-`topic`: `general`, `ojt`, `corporate`, `program`, `consulting`, `support`. Other values are saved as `GENERAL`.
+`topic`: `general`, `ojt`, `corporate`, `program`, `consulting`, `support`. Topics starting with `paramarsh` that the site sends are saved as `CONSULTING`. Other values are saved as `GENERAL`.
 
 Alerts go to `ENQUIRY_NOTIFY_TO` (default `contact@aakde.com`).
 

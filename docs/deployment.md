@@ -32,3 +32,11 @@ The backend's `.env` file is kept on the server and is not uploaded by the workf
 - Open `/api/health` on the API.
 - Refresh a service page on the live site.
 - Test login.
+## E-book
+
+The e-book is not stored in Git. To update it:
+
+1. In the book's folder, run `BASE_URL=/api/ebooks/scientific-python npx mystmd build --html`.
+2. Copy `_build/html/` into `backend/private/ebooks/scientific-python/`.
+3. Zip `backend/private`, upload it to the backend app folder in MilesWeb and extract it.
+4. Restart the Node app.

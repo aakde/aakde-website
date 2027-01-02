@@ -48,6 +48,7 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/careers" element={<Careers />} />
+        <Route path="/careers/:id" element={<Careers />} />
         <Route path="/services/sarav" element={<Sarav />} />
         <Route path="/services/kaushalya" element={<Kaushalya />} />
         <Route path="/services/paramarsh" element={<Paramarsh />} />

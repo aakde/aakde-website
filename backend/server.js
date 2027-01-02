@@ -13,6 +13,7 @@ import growthRoutes from './routes/growth.js'
 import rateLimit from 'express-rate-limit'
 import helmet from 'helmet'
 import { fileURLToPath } from 'node:url'
+import careerRoutes from './routes/careers.js'
 
 
 const app = express()
@@ -68,6 +69,7 @@ app.use('/api', examRoutes)
 app.use('/api', attemptRoutes)
 app.use('/api', adminQuestionRoutes)
 app.use('/api', growthRoutes)
+app.use('/api', careerRoutes)
 
 app.get('/api/health', async (_req, res) => {
   try {

@@ -3,6 +3,7 @@ import { Sigma, Database, ShieldCheck, Lightbulb, Target, ArrowUpRight, Activity
 export const navLinks = [
   { id: 'home', label: 'Home' },
   { id: 'services', label: 'Services' },
+  { id: 'careers', label: 'Careers' },
   { id: 'contact', label: 'Contact' },
 ]
 

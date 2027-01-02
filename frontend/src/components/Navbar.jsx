@@ -125,16 +125,16 @@ export default function Navbar() {
               }
 
               // "Contact" opens the contact page directly; the other links scroll to their section on the home page
-              const isContact = l.id === 'contact'
-              const Item = isContact ? Link : 'a'
-              const target = isContact ? { to: '/contact' } : { href: `/#${l.id}` }
+              const isPage = ['contact', 'careers'].includes(l.id)
+              const Item = isPage ? Link : 'a'
+              const target = isPage ? { to: `/${l.id}` } : { href: `/#${l.id}` }
 
               return (
                 <Item
                   key={l.id}
                   {...target}
                   onClick={() => setOpen(false)}
-                  className={`${linkBase} ${pathname === '/' && active === l.id ? on : off}`}
+                  className={`${linkBase} ${pathname === `/${l.id}` || (pathname === '/' && active === l.id) ? on : off}`}
                 >
                   {l.label}
                 </Item>
@@ -152,7 +152,6 @@ export default function Navbar() {
           </nav>
 
           <AccountMenu />
-
           <button
             className="text-main md:hidden"
             onClick={() => setOpen(!open)}

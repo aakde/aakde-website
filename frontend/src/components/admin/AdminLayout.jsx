@@ -44,6 +44,7 @@ export default function AdminLayout({ children }) {
             <NavLink to="/admin/questions" className={tab}>Questions</NavLink>
             <NavLink to="/admin/students" className={tab}>Students</NavLink>
             <NavLink to="/admin/nps" className={tab}>NPS</NavLink>
+            <NavLink to="/admin/careers" className={tab}>Careers</NavLink>
           </nav>
           <div className="flex items-center gap-4 text-sm">
             {(user?.name || user?.email) && (

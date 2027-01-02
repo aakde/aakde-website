@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'b5f8872631e46f4344d9a2ef1f4fdf2da2229891757db72514e37ddea0835605'>;
+  StorageHashBase<'9e23d555aaa8d286920ce634e9faf04df952437b97832a86c5d7e5fecdadd53c'>;
 export type ExecutionHash =
-  ExecutionHashBase<'fbb7fe982fcd49fad3a7f698819bcd014c1248c1587d4ad18e87d68cd8b74c3e'>;
+  ExecutionHashBase<'6ba712efec933e310638413d1cb4e10d322405c51a457303156a50815f9162b4'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -495,6 +495,25 @@ export namespace Models {
     question: public_Question;
     readonly [RelationKeys]?: 'exam' | 'paper' | 'question';
   };
+  export type public_JobApplication = {
+    createdAt: FieldOutputTypes['public']['JobApplication']['createdAt'];
+    id: FieldOutputTypes['public']['JobApplication']['id'];
+    jobId: FieldOutputTypes['public']['JobApplication']['jobId'];
+    userId: FieldOutputTypes['public']['JobApplication']['userId'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_JobPosting = {
+    createdAt: FieldOutputTypes['public']['JobPosting']['createdAt'];
+    description: FieldOutputTypes['public']['JobPosting']['description'];
+    id: FieldOutputTypes['public']['JobPosting']['id'];
+    isOpen: FieldOutputTypes['public']['JobPosting']['isOpen'];
+    location: FieldOutputTypes['public']['JobPosting']['location'];
+    requirements: FieldOutputTypes['public']['JobPosting']['requirements'];
+    title: FieldOutputTypes['public']['JobPosting']['title'];
+    type: FieldOutputTypes['public']['JobPosting']['type'];
+    updatedAt: FieldOutputTypes['public']['JobPosting']['updatedAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_NpsResponse = {
     attemptId: FieldOutputTypes['public']['NpsResponse']['attemptId'];
     comment: FieldOutputTypes['public']['NpsResponse']['comment'];
@@ -705,6 +724,8 @@ export declare const models: {
     ContactMessage: Models.public_ContactMessage;
     Exam: Models.public_Exam;
     ExamYearMonthPaperQuestion: Models.public_ExamYearMonthPaperQuestion;
+    JobApplication: Models.public_JobApplication;
+    JobPosting: Models.public_JobPosting;
     NpsResponse: Models.public_NpsResponse;
     Order: Models.public_Order;
     Paper: Models.public_Paper;
@@ -1281,6 +1302,119 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly JobApplication: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly jobId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'JobApplication_jobId_userId_key';
+                  readonly columns: readonly ['jobId', 'userId'];
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
+            readonly JobPosting: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly description: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly isOpen: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly location: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly requirements: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Internship'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly NpsResponse: {
               columns: {
@@ -2601,6 +2735,14 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ExamYearMonthPaperQuestion';
     };
+    readonly JobApplication: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'JobApplication';
+    };
+    readonly JobPosting: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'JobPosting';
+    };
     readonly NpsResponse: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'NpsResponse';
@@ -3178,6 +3320,105 @@ type ContractBase = Omit<
                 readonly paperId: { readonly column: 'paperId' };
                 readonly questionId: { readonly column: 'questionId' };
                 readonly year: { readonly column: 'year' };
+              };
+            };
+          };
+          readonly JobApplication: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly jobId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'JobApplication';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly jobId: { readonly column: 'jobId' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly JobPosting: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly description: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly isOpen: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly location: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly requirements: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-string@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'JobPosting';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly description: { readonly column: 'description' };
+                readonly id: { readonly column: 'id' };
+                readonly isOpen: { readonly column: 'isOpen' };
+                readonly location: { readonly column: 'location' };
+                readonly requirements: { readonly column: 'requirements' };
+                readonly title: { readonly column: 'title' };
+                readonly type: { readonly column: 'type' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -4528,6 +4769,31 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestampStringNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'Exam';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'JobApplication';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'JobPosting';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'JobPosting';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

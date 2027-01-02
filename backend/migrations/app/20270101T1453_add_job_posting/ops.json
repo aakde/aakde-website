@@ -1,0 +1,51 @@
+[
+  {
+    "id": "table.JobPosting",
+    "label": "Create table \"JobPosting\"",
+    "summary": "Creates table \"JobPosting\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "JobPosting"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"JobPosting\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"JobPosting\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"JobPosting\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"JobPosting\"",
+        "sql": "CREATE TABLE \"public\".\"JobPosting\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"isOpen\" bool DEFAULT true NOT NULL,\n  \"location\" text,\n  \"requirements\" text,\n  \"title\" text NOT NULL,\n  \"type\" text DEFAULT 'Internship' NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"JobPosting\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"JobPosting\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"JobPosting\""
+        }
+      }
+    ]
+  }
+]

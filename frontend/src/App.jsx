@@ -16,12 +16,14 @@ import Profile from './pages/Profile'
 import RequireStaff from './components/guards/RequireStaff'
 import RequireLogin from './components/guards/RequireLogin'
 import PythonEbook from './features/kaushalya/pages/PythonEbook'
+import Careers from './pages/Careers'
 
 
 const AdminEnquiries = lazy(() => import('./pages/admin/AdminEnquiries'))
 const AdminQuestions = lazy(() => import('./pages/admin/AdminQuestions'))
 const AdminStudents = lazy(() => import('./pages/admin/AdminStudents'))
 const AdminNps = lazy(() => import('./pages/admin/AdminNps'))
+const AdminCareers = lazy(() => import('./pages/admin/AdminCareers'))
 
 
 
@@ -45,6 +47,7 @@ export default function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/careers" element={<Careers />} />
         <Route path="/services/sarav" element={<Sarav />} />
         <Route path="/services/kaushalya" element={<Kaushalya />} />
         <Route path="/services/paramarsh" element={<Paramarsh />} />
@@ -60,6 +63,7 @@ export default function App() {
           <Route path="questions" element={<AdminQuestions />} />
           <Route path="students" element={<AdminStudents />} />
           <Route path="nps" element={<AdminNps />} />
+          <Route path="careers" element={<AdminCareers />} />
           <Route path="*" element={<Navigate to="enquiries" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
